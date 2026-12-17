@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/landing/logo";
 import { UsageMeter } from "@/components/plans/usage-meter";
-import { IconArrowLeft, IconBookmark, IconClose, IconLayers, IconMenu, IconRadar, IconSidebar } from "./icons";
+import { IconArrowLeft, IconBookmark, IconClose, IconKanban, IconLayers, IconMenu, IconRadar, IconSidebar } from "./icons";
 import { dueLeads, useSavedLeads } from "./leads-store";
 import { cx } from "./ui";
 
@@ -22,14 +22,36 @@ const ITEMS: NavItem[] = [
   { label: "Planos", href: "/planos", icon: IconLayers },
 ];
 
+const ADMIN_ITEM: NavItem = { label: "Administração", href: "/admin", icon: IconKanban };
+
+/** true só para a conta de dono (o servidor decide; a página /admin confere de novo). */
+let adminCache: Promise<boolean> | null = null;
+function useIsAdmin() {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let active = true;
+    adminCache ??= fetch("/api/admin/eu", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { admin: false }))
+      .then((b: { admin?: boolean }) => Boolean(b.admin))
+      .catch(() => false);
+    adminCache.then((v) => active && setAdmin(v));
+    return () => {
+      active = false;
+    };
+  }, []);
+  return admin;
+}
+
 function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const leads = useSavedLeads();
   const due = dueLeads(leads).length;
+  const admin = useIsAdmin();
+  const items = admin ? [...ITEMS, ADMIN_ITEM] : ITEMS;
 
   return (
     <ul className="space-y-0.5">
-            {ITEMS.map((item) => {
+            {items.map((item) => {
               const active = pathname.startsWith(item.href);
               const Icon = item.icon;
               const count = item.href === "/leads" ? leads.length : 0;
