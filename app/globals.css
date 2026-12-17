@@ -1,0 +1,914 @@
+@import "tailwindcss";
+
+/*
+ * Fluxen — tokens de identidade.
+ * Nenhum arquivo oficial de marca foi encontrado no projeto: o azul elétrico
+ * abaixo é provisório. Para aplicar o valor oficial, troque os tons "blue".
+ */
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/*
+ * Cores como variáveis (sem "inline"): as classes geradas (bg-surface, text-ink…) leem a variável,
+ * então o tema escuro do app (.cabine, mais abaixo) só redefine os mesmos tokens.
+ */
+@theme {
+
+  /* superfícies claras */
+  --color-paper: #f4f6fb;
+  --color-surface: #ffffff;
+  --color-ink: #0a1022;
+  --color-ink-soft: #3a4358;
+  --color-muted: #5b6478;
+  --color-line: #dde3ee;
+  --color-line-strong: #c6cfdf;
+
+  /* superfícies escuras (noite) */
+  --color-night: #050a18;
+  --color-night-2: #0a1330;
+  --color-night-3: #111c40;
+  --color-haze: #a9b6d6; /* texto secundário sobre a noite */
+
+  /* azul elétrico */
+  --color-blue: #1f5bff;
+  --color-blue-strong: #1647d6;
+  --color-blue-bright: #6f97ff; /* azul legível sobre fundos escuros */
+  --color-blue-tint: #e8eeff;
+  --color-blue-mist: #dce5ff;
+  /* azul para TEXTO (links, “sem site”): o mesmo azul no claro, o azul legível no escuro */
+  --color-blue-ink: #1f5bff;
+
+  /* ciano dos pinos: empresa sem site (oportunidade) */
+  --color-signal: #4cc3ff;
+
+  /* estados */
+  --color-danger: #b42335;
+  --color-warn: #8a5a00;
+  --color-whatsapp: #15803d;
+  --color-whatsapp-strong: #116b33;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: var(--color-line-strong) var(--color-paper);
+  accent-color: var(--color-blue);
+  caret-color: var(--color-blue);
+}
+
+body {
+  /* fundo escuro: aparece sob o cabeçalho translúcido e na rolagem elástica */
+  background: var(--color-night);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-blue);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 3px;
+}
+
+/* Títulos e regiões que recebem foco por código (tabindex=-1) não são paradas do teclado: sem anel. */
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+.on-night :focus-visible {
+  outline-color: var(--color-blue-bright);
+}
+
+a {
+  text-underline-offset: 0.22em;
+}
+
+/* Link com sublinhado que cresce */
+.link-sweep {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.35s var(--ease-out-quart), color 0.2s;
+}
+.link-sweep:hover {
+  background-size: 100% 1px;
+}
+
+/* ---------- Movimento ---------- */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes frame-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ping {
+  0% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-swap {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Entrada do hero (sequência única ao carregar) */
+.hero-in {
+  animation: rise-in 0.9s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+.frame-in {
+  animation: frame-in 1.2s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Varredura do radar e pinos */
+.radar-spin {
+  animation: spin 14s linear infinite;
+  will-change: transform;
+}
+.radar-ping {
+  animation: ping 2.8s var(--ease-out-quart) infinite;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Faixa de segmentos */
+.marquee-track {
+  animation: marquee 48s linear infinite;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Troca de visual em "Como funciona" */
+.fade-swap {
+  animation: fade-swap 0.6s var(--ease-out-expo) both;
+}
+
+/* Revelação das seções na rolagem: CSS puro (scroll-driven animations).
+   Navegadores sem suporte simplesmente mostram o conteúdo. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 5% cover 28%;
+    }
+  }
+}
+
+/* Perguntas: abertura suave onde houver suporte */
+.faq details {
+  interpolate-size: allow-keywords;
+}
+.faq details::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 0.45s var(--ease-out-expo),
+    content-visibility 0.45s allow-discrete;
+}
+.faq details[open]::details-content {
+  height: auto;
+}
+
+/* ---------- Demonstração do produto ---------- */
+
+@keyframes demo-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes demo-typing {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes demo-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes demo-pin {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes demo-scan {
+  from {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes demo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.demo-progress {
+  transform-origin: left;
+  animation: demo-progress var(--demo-step-ms, 3600ms) linear forwards;
+}
+.demo-typing {
+  animation: demo-typing 1.1s steps(24, end) both;
+  animation-delay: var(--d, 0ms);
+}
+.demo-caret {
+  animation: demo-caret 0.9s step-end infinite;
+}
+.demo-pin {
+  animation: demo-pin 0.6s var(--ease-out-expo) both;
+}
+.demo-scan {
+  animation: demo-scan 1.6s var(--ease-out-expo) both;
+}
+.demo-rise {
+  animation: demo-rise 0.5s var(--ease-out-expo) both;
+}
+.demo-paused * {
+  animation-play-state: paused !important;
+}
+
+/* ---------- Painel (plataforma) ---------- */
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes sheet-side {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pin-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes list-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sheet-up {
+  animation: sheet-up 0.45s var(--ease-out-expo) both;
+}
+.sheet-side {
+  animation: sheet-side 0.45s var(--ease-out-expo) both;
+}
+.pin-pop {
+  animation: pin-pop 0.55s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+.list-in {
+  animation: list-in 0.4s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes collapse-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes halo {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
+}
+
+.pop {
+  animation: pop 0.35s var(--ease-out-expo) both;
+}
+.fade-in {
+  animation: fade-in 0.25s ease-out both;
+}
+.drawer-in {
+  animation: drawer-in 0.35s var(--ease-out-expo) both;
+}
+.collapse-in {
+  animation: collapse-in 0.35s var(--ease-out-expo) both;
+}
+.marker-halo {
+  animation: halo 2.2s var(--ease-out-quart) infinite;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* ---------- Movimento reduzido ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .pop,
+  .fade-in,
+  .drawer-in,
+  .collapse-in,
+  .sheet-up,
+  .sheet-side,
+  .pin-pop,
+  .list-in,
+  .hero-in,
+  .frame-in,
+  .fade-swap,
+  .demo-progress,
+  .demo-typing,
+  .demo-caret,
+  .demo-pin,
+  .demo-rise {
+    animation: none;
+  }
+  .marker-halo,
+  .radar-spin,
+  .radar-ping,
+  .demo-scan {
+    animation: none;
+    display: none;
+  }
+  .marquee-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+  }
+  .marquee-track > ul {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+    justify-content: center;
+    row-gap: 0.5rem;
+  }
+  .marquee-dup {
+    display: none;
+  }
+  .marquee {
+    mask-image: none !important;
+  }
+  .link-sweep,
+  .faq details::details-content {
+    transition: none;
+  }
+}
+
+/* Menu mobile com <details>, sem JS */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* ---------- Mapa do Google: varredura e pinos ---------- */
+
+/* Vidro escuro: cartões e avisos sobre o mapa. */
+.glass-dark {
+  background: rgba(7, 14, 36, 0.72);
+  border: 1px solid rgba(111, 151, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 40px -18px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+/* Moldura do mapa escuro: vinheta nas bordas e uma grade fina por cima, como uma tela de radar. */
+.map-dark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(3, 7, 20, 0.55)),
+    linear-gradient(rgba(111, 151, 255, 0.05) 1px, transparent 1px) 0 0 / 56px 56px,
+    linear-gradient(90deg, rgba(111, 151, 255, 0.05) 1px, transparent 1px) 0 0 / 56px 56px;
+}
+
+/* Varredura enquanto a busca roda: feixe girando sobre o mapa, anéis saindo do centro. */
+.scan-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, rgba(5, 10, 24, 0.05) 20%, rgba(3, 7, 20, 0.45));
+  animation: scan-fade-in 0.4s var(--ease-out-quart) both;
+}
+.scan-beam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 160vmax;
+  height: 160vmax;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(31, 91, 255, 0) 0deg, rgba(31, 91, 255, 0) 270deg, rgba(64, 120, 255, 0.18) 340deg, rgba(120, 200, 255, 0.55) 360deg);
+  mix-blend-mode: screen;
+  animation: spin 2.4s linear infinite;
+}
+.scan-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 70vmin;
+  height: 70vmin;
+  border-radius: 50%;
+  border: 1.5px solid rgba(120, 200, 255, 0.75);
+  box-shadow: 0 0 18px rgba(80, 160, 255, 0.35);
+  animation: scan-ring 2.4s var(--ease-out-quart) infinite;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes scan-ring {
+  from {
+    transform: translate(-50%, -50%) scale(0.05);
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.4);
+    opacity: 0;
+  }
+}
+@keyframes scan-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Pino: ciano brilhante = sem site (oportunidade); anel apagado = já tem site; cinza = fechada. */
+.gpin {
+  --pin: #4cc3ff;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  animation: gpin-drop 0.55s var(--ease-out-expo) both;
+  animation-delay: var(--d, 0ms);
+}
+.gpin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pin);
+  border: 2px solid #e8f7ff;
+  box-shadow:
+    0 0 0 3px rgba(76, 195, 255, 0.18),
+    0 0 14px 2px rgba(76, 195, 255, 0.75);
+  transition: transform 0.25s var(--ease-out-expo), box-shadow 0.25s;
+}
+.gpin-has-site .gpin-dot {
+  background: rgba(7, 14, 36, 0.9);
+  border-color: rgba(169, 182, 214, 0.85);
+  box-shadow: none;
+}
+.gpin-closed .gpin-dot {
+  background: #4a5470;
+  border-color: #6b7591;
+  box-shadow: none;
+}
+/* Onda que sai do pino quando ele aparece: o "bip" do radar. */
+.gpin::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--pin);
+  opacity: 0;
+  animation: gpin-blip 1.1s var(--ease-out-quart) both;
+  animation-delay: calc(var(--d, 0ms) + 120ms);
+  pointer-events: none;
+}
+.gpin-has-site::before,
+.gpin-closed::before {
+  display: none;
+}
+.gpin:hover .gpin-dot,
+.gpin-hover .gpin-dot {
+  transform: scale(1.35);
+}
+.gpin-selected .gpin-dot {
+  transform: scale(1.6);
+  box-shadow:
+    0 0 0 4px rgba(76, 195, 255, 0.3),
+    0 0 22px 6px rgba(76, 195, 255, 0.85);
+}
+.gpin-has-site.gpin-selected .gpin-dot {
+  border-color: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18);
+}
+.gpin-saved .gpin-dot {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.gpin-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  translate: -50% 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 8px;
+  background: rgba(7, 14, 36, 0.88);
+  border: 1px solid rgba(111, 151, 255, 0.3);
+  padding: 4px 9px;
+  font: 600 12px/1.3 var(--font-sans), system-ui, sans-serif;
+  color: #fff;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.18s, transform 0.25s var(--ease-out-expo);
+  pointer-events: none;
+}
+.gpin:hover .gpin-label,
+.gpin-hover .gpin-label,
+.gpin-selected .gpin-label {
+  opacity: 1;
+  transform: none;
+}
+@keyframes gpin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes gpin-blip {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* Barra de oportunidades: cresce até a proporção de empresas sem site. */
+.share-fill {
+  transform-origin: left;
+  transition: transform 0.7s var(--ease-out-expo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-beam,
+  .scan-ring {
+    animation: none;
+    opacity: 0;
+  }
+  .gpin,
+  .gpin::before {
+    animation: none;
+  }
+  .share-fill {
+    transition: none;
+  }
+}
+
+/* ---------- Tema "cabine de radar" (app logado) ---------- */
+
+/*
+ * Os mesmos tokens, redefinidos para o escuro: todo componente que usa bg-surface, text-ink,
+ * border-line etc. vira escuro dentro de .cabine sem mudar uma classe.
+ * Contraste (WCAG AA): ink/ink-soft/muted sobre surface e paper ficam acima de 4.5:1;
+ * azul em texto usa blue-ink (claro); o azul cheio fica para botões, com texto branco.
+ */
+.cabine {
+  color-scheme: dark;
+  --color-paper: #111c40; /* superfície elevada / hover */
+  --color-surface: #0a1330; /* painéis */
+  --color-ink: #eef2ff;
+  --color-ink-soft: #c3cde6;
+  --color-muted: #93a1c4;
+  --color-line: #1d2a57;
+  --color-line-strong: #2c3d75;
+  --color-blue-tint: #15245c;
+  --color-blue-ink: #8fb0ff;
+  --color-danger: #ff8f9a;
+  --color-warn: #f5c46b;
+  background: var(--color-night);
+  color: var(--color-ink);
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+.cabine :focus-visible,
+.on-night :focus-visible {
+  outline-color: var(--color-blue-bright);
+}
+.cabine ::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+/* Painel de vidro escuro discreto, para cartões que ficam sobre o mapa ou sobre a noite. */
+.cabine .panel-glass {
+  background: rgba(10, 19, 48, 0.86);
+  border: 1px solid rgba(111, 151, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 24px 48px -24px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* Medidor de uso: barra fina que cresce até a proporção usada. */
+.meter-fill {
+  transform-origin: left;
+  transition: transform 0.6s var(--ease-out-expo);
+}
+
+/* Quadro de leads: cartão sendo arrastado e coluna de destino. */
+.board-card {
+  transition:
+    transform 0.2s var(--ease-out-expo),
+    box-shadow 0.2s,
+    border-color 0.2s,
+    opacity 0.2s;
+}
+.board-card[data-dragging="true"] {
+  opacity: 0.45;
+  transform: scale(0.98);
+}
+.board-col[data-over="true"] {
+  border-color: var(--color-blue-bright);
+  background: color-mix(in srgb, var(--color-blue) 10%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter-fill,
+  .board-card {
+    transition: none;
+  }
+}
+
+/* ---------- Demonstração do hero (tema do app) ---------- */
+
+@keyframes demo-pick {
+  0%,
+  55% {
+    background-color: transparent;
+    border-color: var(--color-line);
+    color: var(--color-ink-soft);
+  }
+  68%,
+  100% {
+    background-color: var(--color-blue);
+    border-color: var(--color-blue);
+    color: #fff;
+  }
+}
+@keyframes demo-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(var(--share, 0));
+  }
+}
+@keyframes demo-reveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.demo-pick {
+  animation: demo-pick 4.2s linear both;
+}
+.demo-fill {
+  transform-origin: left;
+  transform: scaleX(var(--share, 0));
+  animation: demo-fill 1.1s var(--ease-out-expo) both;
+}
+.demo-reveal {
+  animation: demo-reveal 2.2s steps(12, end) 0.35s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-pick,
+  .demo-fill,
+  .demo-reveal {
+    animation: none;
+  }
+}
+
+/* ---------- Páginas legais: leitura ---------- */
+.legal {
+  max-width: 68ch;
+  font-size: 16.5px;
+  line-height: 1.7;
+  color: var(--color-ink-soft);
+}
+.legal h2 {
+  margin-top: 2.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+}
+.legal p + p,
+.legal p + ul,
+.legal ul + p {
+  margin-top: 0.9rem;
+}
+.legal ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.legal li + li {
+  margin-top: 0.4rem;
+}
+.legal strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.legal a {
+  color: var(--color-blue-ink);
+  text-decoration: underline;
+}
+
+/* Campo de texto da página de pagamento: igual aos campos da Stripe (components/checkout/stripe-client.ts). */
+@layer components {
+  .field {
+    height: 2.875rem;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-paper);
+    padding: 0 14px;
+    font-size: 15px;
+    color: var(--color-ink);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field:hover { border-color: #3d5199; }
+  .field:focus-visible {
+    border-color: var(--color-blue-bright);
+    box-shadow: 0 0 0 3px rgba(111, 151, 255, 0.35);
+  }
+  .field::placeholder { color: var(--color-muted); }
+}
+
+/* Prospecção em sequência: o próximo negócio entra pela direita. */
+@keyframes seq-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+.seq-in { animation: seq-in 0.4s var(--ease-out-expo) both; }
+@media (prefers-reduced-motion: reduce) {
+  .seq-in { animation: none; }
+}
