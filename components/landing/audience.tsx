@@ -1,9 +1,16 @@
-const MAIN_OFFERS = ["Sites e landing pages", "Cardápio online", "Agendamento online", "Gestão de redes e tráfego pago"];
+const MAIN_OFFERS = [
+  "Sites e landing pages",
+  "Agendamento online",
+  "Design e identidade visual",
+  "Redes sociais e tráfego pago",
+  "Automação e chatbot de WhatsApp",
+  "Perfil no Google",
+  "Cardápio online",
+];
 
 const OTHERS = [
   { who: "Fotógrafos e produtores de vídeo", seeks: "Restaurantes, clínicas e academias que precisam de imagem" },
   { who: "Contadores e consultores", seeks: "Pequenas empresas de um segmento na sua cidade" },
-  { who: "Sistemas e automação", seeks: "Negócios que ainda agendam e vendem só pelo telefone" },
   { who: "Representantes comerciais", seeks: "Comércios de um segmento para montar a rota de visitas" },
 ];
 
@@ -14,11 +21,11 @@ export function Audience() {
         <div className="reveal grid gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-7">
             <h2 className="text-balance text-4xl font-semibold leading-[1.04] tracking-[-0.035em] text-ink sm:text-[3.4rem]">
-              Feito para quem vende presença online para o comércio local.
+              Feito para quem vende soluções para o comércio local.
             </h2>
             <p className="mt-6 max-w-[56ch] text-pretty text-lg leading-relaxed text-ink-soft">
-              Freelancers e pequenas agências que vendem site, cardápio online, agendamento ou marketing. Para você, um
-              comércio sem site não é um detalhe: é o próximo cliente. O Radar mostra onde eles estão e escreve o primeiro
+              Freelancers e pequenas agências que vendem site, design, agendamento, automação ou marketing. Você diz o que
+              vende, e o Radar mostra quais negócios da sua cidade têm mais chance de precisar disso e escreve o primeiro
               contato.
             </p>
             <ul className="mt-8 flex flex-wrap gap-2">

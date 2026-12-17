@@ -5,14 +5,14 @@ import { SnippetFrame, SnippetMap, SnippetMessage, SnippetOpportunity, SnippetSe
 
 const STEPS = [
   {
-    title: "Escolha a cidade e o segmento",
+    title: "Diga o que você vende e onde procurar",
     description:
-      "Qualquer município do Brasil e o tipo de negócio que combina com o que você vende: restaurantes, clínicas, salões, oficinas e outros.",
+      "Site, design, agendamento, tráfego ou automação. Depois, qualquer município do Brasil e o tipo de negócio que combina com você: restaurantes, clínicas, salões, oficinas e outros.",
   },
   {
-    title: "Veja no mapa quem não tem site",
+    title: "Veja no mapa quem precisa de você",
     description:
-      "O Radar busca as empresas no Google Maps, dentro da cidade escolhida, e acende em ciano as que não têm site. A barra mostra quantas oportunidades há.",
+      "O Radar busca as empresas no Google Maps, dentro da cidade escolhida, e acende em ciano as oportunidades para o seu serviço: sem site para quem faz sites, poucas avaliações para quem faz tráfego, muito movimento para quem faz automação. A barra mostra quantas há.",
   },
   {
     title: "Gere a mensagem e abra o WhatsApp",

@@ -15,15 +15,15 @@ export function Hero() {
             className="hero-in text-balance text-[2.35rem] font-semibold leading-[1.03] tracking-[-0.04em] sm:text-6xl lg:text-[4.6rem] lg:leading-[1]"
             style={{ ["--d" as string]: "80ms" }}
           >
-            Encontre os comércios da sua cidade que ainda não têm site.
+            Encontre clientes na sua cidade para o que você vende.
           </h1>
 
           <p
             className="hero-in mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-haze sm:text-xl sm:leading-relaxed"
             style={{ ["--d" as string]: "240ms" }}
           >
-            Escolha a cidade e o segmento, veja no mapa quem está sem site e envie a primeira mensagem pelo WhatsApp,
-            escrita pela IA.
+            Sites, agendamento, design, tráfego ou automação: diga o que você vende, escolha a cidade e o segmento, veja no
+            mapa quem tem mais chance de precisar de você e envie a primeira mensagem pelo WhatsApp, escrita pela IA.
           </p>
 
           <div

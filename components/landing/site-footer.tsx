@@ -26,10 +26,10 @@ export function SiteFooter() {
             id="comecar-titulo"
             className="text-balance text-4xl font-semibold leading-[1.02] tracking-[-0.04em] sm:text-6xl lg:text-[4.4rem]"
           >
-            Sua cidade tem comércios esperando um site.
+            Sua cidade está cheia de clientes para o que você vende.
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-pretty text-lg leading-relaxed text-haze">
-            Crie a conta grátis, escolha a cidade e o segmento e veja quem ainda não tem site.
+            Crie a conta grátis, diga o que você vende, escolha a cidade e o segmento e veja quem precisa de você.
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
             <a
@@ -53,7 +53,7 @@ export function SiteFooter() {
           <div>
             <Logo tone="light" />
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-haze">
-              Encontre os comércios da sua cidade que ainda não têm site.
+              Encontre clientes na sua cidade para o que você vende.
             </p>
             <p className="mt-3 text-sm text-haze">
               Contato:{" "}

@@ -44,7 +44,7 @@ export function PlansHero({ currentPlanId, details }: { currentPlanId?: PlanId; 
           </>
         ) : (
           <>
-            Cada busca mostra quem <span className="text-blue-bright">ainda não tem site</span>.
+            Cada busca mostra quem <span className="text-blue-bright">precisa do que você vende</span>.
           </>
         )}
       </h2>

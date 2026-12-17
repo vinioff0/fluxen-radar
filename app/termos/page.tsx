@@ -19,7 +19,8 @@ export default function TermosPage() {
       <h2>1. O que é o Radar</h2>
       <p>
         O Radar é uma ferramenta de prospecção. Você escolhe uma cidade e um segmento, e o Radar consulta empresas no Google
-        Maps, indica quais não têm site cadastrado, permite salvar leads e ajuda a escrever a primeira mensagem de contato,
+        Maps, indica quais têm mais chance de precisar do serviço do usuário (por exemplo, sem site cadastrado ou com poucas
+        avaliações), permite salvar leads e ajuda a escrever a primeira mensagem de contato,
         com inteligência artificial ou com modelos prontos.
       </p>
       <p>

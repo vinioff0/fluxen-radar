@@ -5,7 +5,11 @@ const QUESTIONS = [
   },
   {
     q: "De onde vêm as empresas?",
-    a: "Do Google Maps, buscadas na hora para a cidade e o segmento que você escolher. “Sem site” significa que nenhum site está cadastrado no Google. Confirme antes de abordar.",
+    a: "Do Google Maps, buscadas na hora para a cidade e o segmento que você escolher. Site, nota e avaliações são os que estão cadastrados no Google. Confirme antes de abordar.",
+  },
+  {
+    q: "Serve só para quem vende site?",
+    a: "Não. Você escolhe o que vende (site, design, agendamento, tráfego, perfil no Google, automação ou outro serviço) e o Radar destaca as empresas com mais chance de precisar disso. A mensagem da IA também se adapta ao seu serviço.",
   },
   {
     q: "Funciona em qualquer cidade?",

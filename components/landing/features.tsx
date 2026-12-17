@@ -9,15 +9,15 @@ const FEATURES: { title: string; description: string; shot: ReactNode }[] = [
     shot: <SnippetMap boundary className="aspect-[16/10]" />,
   },
   {
-    title: "Só quem não tem site, e quantos são",
+    title: "Oportunidades pelo que você vende",
     description:
-      "Ligue “só sem site” e o mapa mostra apenas as oportunidades. A barra de oportunidades diz quantas empresas da busca estão sem site cadastrado no Google.",
+      "Escolha seu serviço e o Radar destaca quem tem mais chance de precisar dele: sem site, poucas avaliações, nota baixa ou muito movimento, pelo cadastro no Google. Ligue o filtro e veja só as oportunidades, e quantas são.",
     shot: <SnippetOpportunity />,
   },
   {
     title: "Mensagem com IA e WhatsApp",
     description:
-      "A IA escreve a primeira mensagem com o nome e o bairro da empresa e o que você vende. Prefere sem IA? Use uma das mensagens prontas. Você revisa e abre o WhatsApp com o texto pronto.",
+      "A IA escreve a primeira mensagem com o nome e o bairro da empresa, o que você vende e o motivo de ela ser uma oportunidade. Prefere sem IA? Use uma das mensagens prontas. Você revisa e abre o WhatsApp com o texto pronto.",
     shot: <SnippetMessage />,
   },
   {

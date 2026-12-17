@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Fluxen Radar — Encontre os comércios da sua cidade que ainda não têm site",
+  title: "Fluxen Radar — Encontre clientes na sua cidade para o que você vende",
   description:
-    "Escolha a cidade e o segmento, veja no mapa quais empresas do Google Maps não têm site e envie a primeira mensagem pelo WhatsApp, escrita pela IA. Grátis para começar.",
+    "Vende sites, agendamento, design, tráfego ou automação? Escolha a cidade e o segmento, veja no mapa quais empresas do Google Maps têm mais chance de precisar de você e envie a primeira mensagem pelo WhatsApp, escrita pela IA. Grátis para começar.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

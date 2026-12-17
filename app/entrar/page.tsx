@@ -20,7 +20,7 @@ export default function EntrarPage() {
         </Link>
         <div className="relative mt-10 max-w-md pb-2 lg:mt-0 lg:pb-16">
           <h1 className="text-balance text-[1.9rem] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[2.6rem]">
-            Escolha a cidade e o segmento. O Radar mostra quem ainda não tem site.
+            Diga o que você vende. O Radar mostra quem na sua cidade precisa disso.
           </h1>
           <p className="mt-4 hidden max-w-sm text-[15px] leading-relaxed text-haze lg:block">
             Empresas reais do Google Maps, marcadas no mapa e prontas para virar leads.
