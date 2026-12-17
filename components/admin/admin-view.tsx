@@ -46,6 +46,7 @@ type Resumo = {
     leads: number;
   };
   contas: Conta[];
+  cupom?: { codigo: string; usados: number; total: number } | null;
 };
 
 type Filtro = "todas" | "pagantes" | "gratis" | "cortesia" | "atencao";
@@ -241,6 +242,9 @@ function Overview({ data }: { data: Resumo }) {
           note={`Essencial ${t.porPlano.essencial ?? 0} · Pro ${t.porPlano.pro ?? 0}`}
         />
         <Figure label="Conversão" value={`${conversao.toLocaleString("pt-BR")}%`} note="pagantes ÷ contas" />
+        {data.cupom && (
+          <Figure label={`Cupom ${data.cupom.codigo}`} value={`${data.cupom.usados} de ${data.cupom.total}`} note="assinaturas pagas com o cupom" />
+        )}
       </Group>
       <Group title="Contas">
         <Figure label="Total" value={String(t.contas)} note={`${t.cortesias} liberadas por você`} />

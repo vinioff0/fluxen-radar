@@ -18,12 +18,14 @@ export function PixForm({
   cycle,
   cents,
   email,
+  coupon,
   onPaid,
 }: {
   plan: PlanInfo;
   cycle: BillingCycle;
   cents: number;
   email?: string | null;
+  coupon?: string | null;
   onPaid: (paid: Paid) => void;
 }) {
   const ids = useId();
@@ -46,7 +48,7 @@ export function PixForm({
     try {
       const stripe = await stripePromise;
       if (!stripe) throw { message: "Pagamento indisponível agora." } satisfies StartError;
-      const { id, clientSecret } = await startPayment(plan, cycle, "pix");
+      const { id, clientSecret } = await startPayment(plan, cycle, "pix", coupon);
       const billing = { name: name.trim(), email: email ?? undefined, tax_id: digits };
       const result = await stripe.confirmPixPayment(
         clientSecret,

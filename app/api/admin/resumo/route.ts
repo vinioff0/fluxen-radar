@@ -139,10 +139,23 @@ export async function GET() {
     });
 
     totais.receitaMensalCents = receitaMensalCents;
+
+    // Cupom FLUXENOFF (supabase/07-precos-e-cupom.sql). Sem a tabela, o painel segue sem este número.
+    let cupom: { codigo: string; usados: number; total: number } | null = null;
+    const { data: coupon } = await db.from("coupons").select("code, max_uses").eq("code", "FLUXENOFF").maybeSingle();
+    if (coupon) {
+      const { count } = await db
+        .from("coupon_redemptions")
+        .select("user_id", { count: "exact", head: true })
+        .eq("coupon_code", coupon.code)
+        .eq("status", "usado");
+      cupom = { codigo: coupon.code as string, usados: count ?? 0, total: coupon.max_uses as number };
+    }
+
     contas.sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
 
     return Response.json(
-      { geradoEm: now.toISOString(), inicioDoMes: month, totais, contas },
+      { geradoEm: now.toISOString(), inicioDoMes: month, totais, contas, cupom },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { clearCoupon } from "@/components/plans/coupon";
 import { checkoutTarget } from "@/lib/checkout";
 import type { BillingCycle, PlanInfo } from "@/lib/plans";
 
@@ -8,13 +9,15 @@ export type Paid = { tipo: Method; id: string };
 export type StartError = { message: string; trocar?: boolean };
 
 /** Cria o pagamento no servidor. O preço vem do banco; daqui só vão plano, ciclo e forma de pagamento. */
-export async function startPayment(plan: PlanInfo, cycle: BillingCycle, method: Method) {
+export async function startPayment(plan: PlanInfo, cycle: BillingCycle, method: Method, coupon?: string | null) {
   const res = await fetch("/api/assinatura", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ plano: plan.id, ciclo: cycle, metodo: method }),
+    body: JSON.stringify({ plano: plan.id, ciclo: cycle, metodo: method, ...(coupon ? { cupom: coupon } : {}) }),
   });
-  const data = (await res.json().catch(() => ({}))) as { id?: string; clientSecret?: string; erro?: string; trocar?: boolean };
+  const data = (await res.json().catch(() => ({}))) as { id?: string; clientSecret?: string; erro?: string; trocar?: boolean; cupom?: boolean };
+  // Cupom recusado (acabou as vagas): tira o desconto da tela para o preço mostrado voltar ao cheio.
+  if (data.cupom === false) clearCoupon();
   if (!res.ok || !data.id || !data.clientSecret) {
     const err: StartError = { message: data.erro ?? "Não foi possível iniciar o pagamento. Tente de novo.", trocar: data.trocar };
     throw err;

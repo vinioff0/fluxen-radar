@@ -7,6 +7,7 @@ import { Elements } from "@stripe/react-stripe-js";
 import { useUser } from "@/components/auth/use-user";
 import { refreshUsage } from "@/components/radar/usage-store";
 import { IconArrowLeft, IconCheck } from "@/components/radar/icons";
+import { applyCoupon, CouponField, couponPrice, useCoupon } from "@/components/plans/coupon";
 import { checkoutTarget } from "@/lib/checkout";
 import { formatPrice, planFeatures, planInfo, type BillingCycle, type PlanInfo } from "@/lib/plans";
 import { CardForm } from "./card-form";
@@ -37,6 +38,12 @@ export function CheckoutPage() {
   const [cycle, setCycle] = useState<BillingCycle>(params.get("ciclo") === "anual" ? "anual" : "mensal");
   const [method, setMethod] = useState<Method>(params.get("metodo") === "pix" ? "pix" : "cartao");
   const [done, setDone] = useState<{ confirmed: boolean } | null>(null);
+  const coupon = useCoupon();
+  const urlCoupon = params.get("cupom");
+
+  useEffect(() => {
+    if (urlCoupon) void applyCoupon(urlCoupon);
+  }, [urlCoupon]);
 
   // Volta de uma autenticação do banco (3D Secure com redirecionamento): ?tipo=cartao&id=sub_...
   const returnId = params.get("id");
@@ -55,14 +62,18 @@ export function CheckoutPage() {
     };
   }, [returnId, returnTipo]);
 
+  const fullCents = cycle === "anual" && plan.priceYearCents ? plan.priceYearCents : plan.priceMonthCents;
+  const discounted = couponPrice(coupon, plan.id, cycle, fullCents);
+  const cents = discounted ?? fullCents;
+  const couponCode = discounted !== null && coupon.status === "valid" ? coupon.code : null;
+
   // Mantém a URL igual à escolha (recarregar a página não muda o pedido).
   useEffect(() => {
     if (returnId) return;
     const q = new URLSearchParams({ plano: plan.id, ciclo: cycle, metodo: method });
+    if (couponCode) q.set("cupom", couponCode);
     router.replace(`${pathname}?${q}`, { scroll: false });
-  }, [plan.id, cycle, method, returnId, router, pathname]);
-
-  const cents = cycle === "anual" && plan.priceYearCents ? plan.priceYearCents : plan.priceMonthCents;
+  }, [plan.id, cycle, method, couponCode, returnId, router, pathname]);
   const per = cycle === "anual" ? "por ano" : "por mês";
 
   return (
@@ -82,7 +93,7 @@ export function CheckoutPage() {
         <Success plan={plan} pending={!done} confirmed={done?.confirmed ?? false} />
       ) : (
         <div className="mx-auto grid max-w-5xl gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-10">
-          <Summary plan={plan} cycle={cycle} onCycle={setCycle} method={method} cents={cents} per={per} />
+          <Summary plan={plan} cycle={cycle} onCycle={setCycle} method={method} cents={cents} fullCents={fullCents} per={per} />
 
           <section aria-labelledby="pagamento-titulo" className="rounded-3xl border border-line bg-surface p-5 sm:p-7">
             <h2 id="pagamento-titulo" className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
@@ -106,7 +117,7 @@ export function CheckoutPage() {
                 <div className="mt-6">
                   {method === "cartao" ? (
                     <Elements
-                      key={`${plan.id}-${cycle}`}
+                      key={`${plan.id}-${cycle}-${cents}`}
                       stripe={stripePromise}
                       options={{
                         mode: "subscription",
@@ -117,10 +128,25 @@ export function CheckoutPage() {
                         locale: "pt-BR",
                       }}
                     >
-                      <CardForm plan={plan} cycle={cycle} label={`Assinar por ${formatPrice(cents)} ${per}`} onPaid={finish} email={user?.email} />
+                      <CardForm
+                        plan={plan}
+                        cycle={cycle}
+                        label={`Assinar por ${formatPrice(cents)} ${per}`}
+                        onPaid={finish}
+                        email={user?.email}
+                        coupon={couponCode}
+                      />
                     </Elements>
                   ) : (
-                    <PixForm key={`${plan.id}-${cycle}`} plan={plan} cycle={cycle} cents={cents} email={user?.email} onPaid={finish} />
+                    <PixForm
+                      key={`${plan.id}-${cycle}-${cents}`}
+                      plan={plan}
+                      cycle={cycle}
+                      cents={cents}
+                      email={user?.email}
+                      coupon={couponCode}
+                      onPaid={finish}
+                    />
                   )}
                 </div>
               </>
@@ -163,6 +189,7 @@ function Summary({
   onCycle,
   method,
   cents,
+  fullCents,
   per,
 }: {
   plan: PlanInfo;
@@ -170,9 +197,13 @@ function Summary({
   onCycle: (c: BillingCycle) => void;
   method: Method;
   cents: number;
+  fullCents: number;
   per: string;
 }) {
-  const monthlyOnYear = plan.priceYearCents ? Math.round(plan.priceYearCents / 12) : null;
+  const coupon = useCoupon();
+  const month = couponPrice(coupon, plan.id, "mensal", plan.priceMonthCents) ?? plan.priceMonthCents;
+  const year = plan.priceYearCents ? (couponPrice(coupon, plan.id, "anual", plan.priceYearCents) ?? plan.priceYearCents) : null;
+  const monthlyOnYear = year ? Math.round(year / 12) : null;
   return (
     <section aria-labelledby="resumo-titulo" className="lg:pt-1">
       <h2 id="resumo-titulo" className="text-[13.5px] font-medium text-muted">
@@ -196,7 +227,7 @@ function Summary({
             >
               <span className="block text-[14.5px] font-semibold text-ink">{c === "mensal" ? "Mensal" : "Anual"}</span>
               <span className="block text-[12.5px] text-muted tabular-nums">
-                {c === "mensal" ? `${formatPrice(plan.priceMonthCents)} por mês` : `${formatPrice(monthlyOnYear!)} por mês · 2 meses grátis`}
+                {c === "mensal" ? `${formatPrice(month)} por mês` : `${formatPrice(monthlyOnYear!)} por mês · 2 meses grátis`}
               </span>
             </button>
           ))}
@@ -215,7 +246,15 @@ function Summary({
       <dl className="mt-6 space-y-2 border-t border-line pt-5 text-[14.5px]">
         <div className="flex items-baseline justify-between gap-4">
           <dt className="text-ink-soft">Total hoje</dt>
-          <dd className="text-[24px] font-semibold tracking-[-0.03em] text-ink tabular-nums">{formatPrice(cents)}</dd>
+          <dd className="flex items-baseline gap-2 text-[24px] font-semibold tracking-[-0.03em] text-ink tabular-nums">
+            {cents < fullCents && (
+              <s className="text-[15px] font-normal tracking-normal text-muted">
+                <span className="sr-only">De </span>
+                {formatPrice(fullCents)}
+              </s>
+            )}
+            {formatPrice(cents)}
+          </dd>
         </div>
         <div className="text-[13.5px] leading-relaxed text-muted">
           {method === "cartao"
@@ -224,9 +263,7 @@ function Summary({
         </div>
       </dl>
 
-      <p className="mt-5 rounded-xl border border-blue/30 bg-blue-tint/60 px-4 py-3 text-[13px] leading-relaxed text-ink-soft">
-        <span className="font-semibold text-ink">Preço de lançamento:</span> quem assina agora mantém este valor enquanto continuar assinando.
-      </p>
+      <CouponField className="mt-5" />
 
       <p className="mt-5 flex gap-2.5 text-[13px] leading-relaxed text-muted">
         <svg viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

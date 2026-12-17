@@ -235,4 +235,15 @@ export const IconLayers = (p: IconProps) => (
     <path d="m10 3.5 7 3.75-7 3.75-7-3.75L10 3.5Z" />
     <path d="m3 11 7 3.75L17 11" />
   </Base>
+);export const IconChart = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M3.5 16.5h13" />
+    <path d="M6 13.5v-3M10 13.5v-7M14 13.5v-5" />
+  </Base>
+);
+export const IconUser = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="10" cy="7" r="3" />
+    <path d="M4 16.5c.8-2.9 3.2-4.5 6-4.5s5.2 1.6 6 4.5" />
+  </Base>
 );

@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { couponCents, normalizeCoupon, reserveCoupon, usedCouponOf } from "@/lib/coupons";
 import { readUsage, type BillingCycle, type PlanId } from "@/lib/plans";
 import { recurringPrice, stripe, stripeConfigured, type BillingMetadata } from "@/lib/stripe";
 import { supabaseAdmin, supabaseAdminConfigured } from "@/lib/supabase/admin";
@@ -6,7 +7,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 /**
  * GET  /api/assinatura → como a assinatura atual foi paga (para a página Planos).
- * POST /api/assinatura { plano, ciclo, metodo: "cartao" | "pix" } → { tipo, id, clientSecret }
+ * POST /api/assinatura { plano, ciclo, metodo: "cartao" | "pix", cupom? } → { tipo, id, clientSecret, valor }
+ *      Com cupom (ou se a conta já pagou com um), o preço vem da tabela coupons e a vaga é reservada no banco.
  *      Cria na Stripe a assinatura (cartão, renova sozinha) ou o pagamento Pix (avulso, 30 dias ou 1 ano).
  *      O navegador conclui o pagamento com a Stripe; o plano é liberado por /api/assinatura/confirmar
  *      e pelo webhook (app/api/webhooks/stripe), sempre conferindo na Stripe.
@@ -94,10 +96,31 @@ export async function POST(request: Request) {
     .select("id, name, price_month_cents, price_year_cents, active")
     .eq("id", planId)
     .maybeSingle();
-  const cents: number | null = plan ? (cycle === "anual" ? plan.price_year_cents : plan.price_month_cents) : null;
-  if (planError || !plan || !plan.active || !cents) {
+  const fullCents: number | null = plan ? (cycle === "anual" ? plan.price_year_cents : plan.price_month_cents) : null;
+  if (planError || !plan || !plan.active || !fullCents) {
     if (planError) console.error("[api/assinatura] plano:", planError.message);
     return Response.json({ erro: "Este plano não está disponível agora." }, { status: 400 });
+  }
+
+  // Cupom: o digitado agora ou o que a conta já usou (o desconto continua nas renovações).
+  let cents = fullCents;
+  let couponCode: string | null = null;
+  const typed = normalizeCoupon(body?.cupom);
+  if (body?.cupom && !typed) return Response.json({ erro: "Este cupom não existe.", cupom: false }, { status: 400 });
+  try {
+    const code = typed ?? (await usedCouponOf(user.id));
+    if (code) {
+      const discounted = couponCents(await reserveCoupon(code, user.id), planId as PlanId, cycle);
+      if (discounted && discounted < fullCents) {
+        cents = discounted;
+        couponCode = code;
+      } else if (typed) {
+        return Response.json({ erro: "Este cupom acabou ou não vale para este plano.", cupom: false }, { status: 409 });
+      }
+    }
+  } catch (err) {
+    console.error("[api/assinatura] cupom:", err instanceof Error ? err.message : err);
+    if (typed) return Response.json({ erro: "Não foi possível conferir o cupom agora. Tente de novo." }, { status: 503 });
   }
 
   const metadata: BillingMetadata = {
@@ -106,6 +129,7 @@ export async function POST(request: Request) {
     cycle,
     price_cents: String(cents),
     kind: method,
+    ...(couponCode ? { coupon: couponCode } : {}),
   };
   const description = `Fluxen Radar: plano ${plan.name} (${cycle})`;
 
@@ -122,7 +146,7 @@ export async function POST(request: Request) {
         payment_method_options: { pix: { expires_after_seconds: PIX_EXPIRES_SECONDS } },
         metadata,
       });
-      return Response.json({ tipo: "pix", id: intent.id, clientSecret: intent.client_secret });
+      return Response.json({ tipo: "pix", id: intent.id, clientSecret: intent.client_secret, valor: cents });
     }
 
     // Cartão: reaproveita uma assinatura incompleta do mesmo preço (o mesmo pedido aberto de novo);
@@ -135,10 +159,10 @@ export async function POST(request: Request) {
       expand: ["data.latest_invoice.confirmation_secret"],
     });
     for (const sub of pending.data) {
-      const samePrice = sub.items.data[0]?.price.id === price;
+      const samePrice = sub.items.data[0]?.price.id === price && (sub.metadata.coupon ?? "") === (couponCode ?? "");
       const invoice = sub.latest_invoice as Stripe.Invoice | null;
       const secret = invoice?.confirmation_secret?.client_secret;
-      if (samePrice && secret) return Response.json({ tipo: "cartao", id: sub.id, clientSecret: secret });
+      if (samePrice && secret) return Response.json({ tipo: "cartao", id: sub.id, clientSecret: secret, valor: cents });
       await stripe().subscriptions.cancel(sub.id).catch(() => {});
     }
 
@@ -154,7 +178,7 @@ export async function POST(request: Request) {
     const invoice = subscription.latest_invoice as Stripe.Invoice | null;
     const secret = invoice?.confirmation_secret?.client_secret;
     if (!secret) throw new Error("assinatura sem confirmation_secret");
-    return Response.json({ tipo: "cartao", id: subscription.id, clientSecret: secret });
+    return Response.json({ tipo: "cartao", id: subscription.id, clientSecret: secret, valor: cents });
   } catch (err) {
     if (err instanceof Stripe.errors.StripeError) {
       console.error("[api/assinatura] Stripe:", err.type, err.code, err.message);

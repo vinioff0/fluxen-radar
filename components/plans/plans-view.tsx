@@ -188,7 +188,7 @@ export function PlansView() {
 }
 
 /** Cancelar a assinatura em duas etapas (sem janela do navegador). O acesso segue até o fim do período pago. */
-function CancelSubscription({ usage }: { usage: Usage }) {
+export function CancelSubscription({ usage }: { usage: Usage }) {
   const [step, setStep] = useState<"idle" | "confirm" | "busy">("idle");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const until = usage.periodEnd ? dateFormat.format(new Date(usage.periodEnd)) : null;

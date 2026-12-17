@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { checkoutTarget } from "@/lib/checkout";
+import { CouponField, couponPrice, useCoupon, type CouponState } from "./coupon";
 import { formatPrice, PLANS, planFeatures, RESULTS_PER_SEARCH, type BillingCycle, type PlanId, type PlanInfo } from "@/lib/plans";
 
 /**
@@ -29,6 +30,7 @@ export function PlanCards({
   switchOnly?: boolean;
 }) {
   const [cycle, setCycle] = useState<BillingCycle>("mensal");
+  const coupon = useCoupon();
 
   return (
     <div>
@@ -60,9 +62,7 @@ export function PlanCards({
         </p>
       </div>
 
-      <p className="mt-5 rounded-xl border border-blue/30 bg-blue-tint/60 px-4 py-3 text-center text-[13.5px] leading-relaxed text-ink">
-        <span className="font-semibold">Preço de lançamento:</span> quem assina agora mantém este valor enquanto continuar assinando.
-      </p>
+      <CouponField className="mt-5" />
 
       <ul className="mt-6 grid gap-4 lg:grid-cols-3 lg:items-stretch">
         {PLANS.map((plan) => (
@@ -71,6 +71,7 @@ export function PlanCards({
             plan={plan}
             cycle={cycle}
             current={currentPlanId === plan.id}
+            coupon={coupon}
             context={context}
             email={email}
             signupHref={signupHref}
@@ -89,6 +90,7 @@ function PlanCard({
   plan,
   cycle,
   current,
+  coupon,
   context,
   email,
   signupHref,
@@ -98,6 +100,7 @@ function PlanCard({
   plan: PlanInfo;
   cycle: BillingCycle;
   current: boolean;
+  coupon: CouponState;
   context: "site" | "app";
   email?: string | null;
   signupHref: string;
@@ -107,15 +110,18 @@ function PlanCard({
   const featured = plan.id === "pro";
   const free = plan.priceMonthCents === 0;
   const yearly = cycle === "anual" && plan.priceYearCents !== null;
-  const price = free ? 0 : yearly ? plan.priceYearCents! : plan.priceMonthCents;
-  const perMonthOnYear = yearly ? Math.round(plan.priceYearCents! / 12) : null;
+  const fullPrice = free ? 0 : yearly ? plan.priceYearCents! : plan.priceMonthCents;
+  const discounted = free ? null : couponPrice(coupon, plan.id, yearly ? "anual" : "mensal", fullPrice);
+  const price = discounted ?? fullPrice;
+  const perMonthOnYear = yearly ? Math.round(price / 12) : null;
+  const couponQuery = discounted !== null && coupon.status === "valid" ? `&cupom=${coupon.code}` : "";
   const titleId = `plano-${plan.id}`;
 
   let action: { label: string; href: string; external: boolean } | { label: string; onClick: () => void } | null;
   if (free) {
     action = context === "site" ? { label: "Começar grátis", href: signupHref, external: false } : null;
   } else if (context === "site") {
-    action = { label: `Assinar o ${plan.name}`, href: `${signupHref}&depois=${encodeURIComponent(`/assinar?plano=${plan.id}&ciclo=${cycle}`)}`, external: false };
+    action = { label: `Assinar o ${plan.name}`, href: `${signupHref}&depois=${encodeURIComponent(`/assinar?plano=${plan.id}&ciclo=${cycle}${couponQuery}`)}`, external: false };
   } else if (switchOnly || !onSubscribe) {
     action = {
       label: switchOnly ? `Trocar para o ${plan.name}` : `Assinar o ${plan.name}`,
@@ -145,7 +151,12 @@ function PlanCard({
       </div>
       <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{plan.pitch}</p>
 
-      <p className="mt-6 flex items-baseline gap-1.5">
+      {discounted !== null && (
+        <p className="mt-5 text-[13.5px] text-muted">
+          De <s className="tabular-nums">{formatPrice(fullPrice)}</s> por
+        </p>
+      )}
+      <p className={`${discounted !== null ? "mt-1" : "mt-6"} flex items-baseline gap-1.5`}>
         <span className="text-[40px] font-semibold leading-none tracking-[-0.04em] text-ink tabular-nums">{formatPrice(price)}</span>
         <span className="text-[14px] text-muted">{free ? "para sempre" : yearly ? "por ano" : "por mês"}</span>
       </p>
@@ -153,7 +164,7 @@ function PlanCard({
         {perMonthOnYear !== null
           ? `Equivale a ${formatPrice(perMonthOnYear)} por mês.`
           : !free && plan.priceYearCents !== null
-            ? `Ou ${formatPrice(plan.priceYearCents)} no anual.`
+            ? `Ou ${formatPrice(couponPrice(coupon, plan.id, "anual", plan.priceYearCents) ?? plan.priceYearCents)} no anual.`
             : "Sem cartão de crédito."}
       </p>
 

@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { markCouponUsed } from "./coupons";
 import { supabaseAdmin } from "./supabase/admin";
 import { readMetadata, stripe } from "./stripe";
 
@@ -70,6 +71,7 @@ export async function applyPaidInvoice(invoice: Stripe.Invoice): Promise<Result>
     { onConflict: "user_id" },
   );
   if (error) throw new Error(error.message);
+  if (meta.coupon) await markCouponUsed(meta.coupon, meta.user_id, subscription.id);
   return "plano liberado";
 }
 
@@ -111,6 +113,7 @@ export async function applyPaidPix(intent: Stripe.PaymentIntent): Promise<Result
       { onConflict: "user_id" },
     );
     if (error) throw new Error(error.message);
+    if (meta.coupon) await markCouponUsed(meta.coupon, meta.user_id, intent.id);
     return "plano liberado";
   } catch (err) {
     // Desfaz a marca para a próxima tentativa (webhook repetido) conseguir aplicar.

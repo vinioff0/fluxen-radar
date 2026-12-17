@@ -14,12 +14,14 @@ export function CardForm({
   cycle,
   label,
   email,
+  coupon,
   onPaid,
 }: {
   plan: PlanInfo;
   cycle: BillingCycle;
   label: string;
   email?: string | null;
+  coupon?: string | null;
   onPaid: (paid: Paid) => void;
 }) {
   const stripe = useStripe();
@@ -37,7 +39,7 @@ export function CardForm({
       const { error: fieldError } = await elements.submit();
       if (fieldError) throw { message: fieldError.message ?? "Confira os dados do cartão." } satisfies StartError;
 
-      const { id, clientSecret } = await startPayment(plan, cycle, "cartao");
+      const { id, clientSecret } = await startPayment(plan, cycle, "cartao", coupon);
       const back = new URL("/assinar", window.location.origin);
       back.search = new URLSearchParams({ plano: plan.id, ciclo: cycle, tipo: "cartao", id }).toString();
       const result = await stripe.confirmPayment({

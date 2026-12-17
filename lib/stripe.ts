@@ -33,6 +33,8 @@ export type BillingMetadata = {
   cycle: BillingCycle;
   price_cents: string;
   kind: "cartao" | "pix";
+  /** cupom usado neste pagamento (ex.: FLUXENOFF); ausente sem cupom */
+  coupon?: string;
 };
 
 export function readMetadata(m: Stripe.Metadata | null | undefined): BillingMetadata | null {

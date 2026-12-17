@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/landing/logo";
 import { UsageMeter } from "@/components/plans/usage-meter";
-import { IconArrowLeft, IconBookmark, IconClose, IconKanban, IconLayers, IconMenu, IconRadar, IconSidebar } from "./icons";
+import { IconArrowLeft, IconBookmark, IconChart, IconClose, IconKanban, IconLayers, IconMenu, IconRadar, IconSidebar, IconUser } from "./icons";
 import { dueLeads, useSavedLeads } from "./leads-store";
 import { cx } from "./ui";
 
@@ -19,7 +19,9 @@ type NavItem = {
 const ITEMS: NavItem[] = [
   { label: "Radar", href: "/radar", icon: IconRadar },
   { label: "Leads", href: "/leads", icon: IconBookmark },
+  { label: "Resultados", href: "/resultados", icon: IconChart },
   { label: "Planos", href: "/planos", icon: IconLayers },
+  { label: "Conta e pagamentos", href: "/conta", icon: IconUser },
 ];
 
 const ADMIN_ITEM: NavItem = { label: "Administração", href: "/admin", icon: IconKanban };
