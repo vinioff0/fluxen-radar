@@ -11,8 +11,15 @@ type Body = {
   companyId?: unknown;
   offer?: unknown;
   sellerName?: unknown;
-  company?: { name?: unknown; segment?: unknown; city?: unknown; district?: unknown; hasWebsite?: unknown };
+  offerKind?: unknown;
+  opportunity?: unknown;
+  company?: { name?: unknown; segment?: unknown; city?: unknown; district?: unknown; hasWebsite?: unknown; rating?: unknown; reviews?: unknown };
 };
+
+/** Número dentro da faixa; null se não for. */
+function num(v: unknown, min: number, max: number) {
+  return typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+}
 
 /** Texto limpo e com tamanho máximo; "" se não for texto. */
 function text(v: unknown, max: number) {
@@ -33,7 +40,11 @@ export async function POST(request: Request) {
     city: text(body?.company?.city, 80),
     district: text(body?.company?.district, 80),
     hasWebsite: body?.company?.hasWebsite === true,
+    rating: num(body?.company?.rating, 0, 5),
+    reviews: num(body?.company?.reviews, 0, 10_000_000),
   };
+  const offerKind = text(body?.offerKind, 60);
+  const opportunity = text(body?.opportunity, 60);
   if (!companyId || !company.name) return Response.json({ erro: "Empresa inválida." }, { status: 400 });
   if (offer.length < 3) return Response.json({ erro: "Conte o que você vende antes de gerar a mensagem." }, { status: 400 });
 
@@ -52,7 +63,7 @@ export async function POST(request: Request) {
 
   try {
     const message = await generateApproach(
-      { offer, sellerName: text(body?.sellerName, 80), company },
+      { offer, offerKind, opportunity, sellerName: text(body?.sellerName, 80), company },
       { apiKey: process.env.ANTHROPIC_API_KEY, signal: AbortSignal.timeout(25_000) },
     );
     const { error: logError } = await supabase.from("ai_generations").insert({ company_id: companyId });

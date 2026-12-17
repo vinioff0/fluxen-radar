@@ -12,6 +12,8 @@ import { IconArrowLeft, IconCheck, IconClose, IconGlobe, IconMessage, IconPhone,
 import { dayFromToday, registerContact, saveLead, updateLead } from "./leads-store";
 import { saveProfile, useProfile } from "./profile-store";
 import { SegmentIcon } from "./segment-icon";
+import { isOpportunity, offerInfo, ratingText } from "@/lib/offers";
+import { useOfferKind } from "./offer-kind-store";
 import { cx } from "./ui";
 import { refreshUsage, useUsage } from "./usage-store";
 
@@ -38,7 +40,10 @@ export function SequenceMode({
   place: string;
   onClose: () => void;
 }) {
-  const [onlyWithoutSite, setOnlyWithoutSite] = useState(true);
+  const offerKind = useOfferKind();
+  const offer = offerInfo(offerKind);
+  const [onlyOpp, setOnlyOpp] = useState(true);
+  const useOpp = onlyOpp && offer.onlyLabel !== null;
   const [onlyMobile, setOnlyMobile] = useState(true);
   const [queue, setQueue] = useState<Company[] | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -50,10 +55,10 @@ export function SequenceMode({
         (c) =>
           !savedIds.has(c.id) &&
           !c.flags?.closed &&
-          (!onlyWithoutSite || !c.hasWebsite) &&
+          (!useOpp || isOpportunity(offerKind, c)) &&
           (!onlyMobile || whatsappNumber(c.phone ?? "")?.mobile === true),
       ),
-    [companies, savedIds, onlyWithoutSite, onlyMobile],
+    [companies, savedIds, useOpp, offerKind, onlyMobile],
   );
 
   useEffect(() => {
@@ -96,7 +101,9 @@ export function SequenceMode({
 
             <fieldset className="mt-8 space-y-2.5">
               <legend className="mb-2.5 text-[13.5px] font-medium text-muted">Quem entra na fila ({place})</legend>
-              <Toggle checked={onlyWithoutSite} onChange={setOnlyWithoutSite} title="Só quem não tem site" note="As oportunidades do Radar." />
+              {offer.onlyLabel && (
+                <Toggle checked={onlyOpp} onChange={setOnlyOpp} title={offer.onlyLabel} note={offer.rule} />
+              )}
               <Toggle
                 checked={onlyMobile}
                 onChange={setOnlyMobile}
@@ -115,7 +122,7 @@ export function SequenceMode({
               </p>
               {candidates.length === 0 && (
                 <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
-                  {onlyWithoutSite || onlyMobile
+                  {useOpp || onlyMobile
                     ? "Ninguém passa nesses filtros. Desmarque um deles ou carregue mais empresas no Radar."
                     : "Todos desta busca já estão nos seus leads. Carregue mais empresas ou troque de segmento."}
                 </p>
@@ -374,7 +381,10 @@ function Runner({
                     <IconGlobe size={16} />
                     <span className="sr-only">Site</span>
                   </dt>
-                  <dd>{company.hasWebsite ? <span className="text-ink-soft">Tem site</span> : <span className="font-medium text-signal">Sem site</span>}</dd>
+                  <dd>
+                    {company.hasWebsite ? <span className="text-ink-soft">Tem site</span> : <span className="font-medium text-signal">Sem site</span>}
+                    {ratingText(company) && <span className="block text-[12.5px] text-muted">{ratingText(company)}</span>}
+                  </dd>
                 </div>
                 <div className="flex gap-2.5">
                   <dt className="mt-0.5 text-muted">

@@ -9,6 +9,10 @@ const API_URL = "https://api.anthropic.com/v1/messages";
 export type ApproachInput = {
   /** o que o usuário vende, escrito por ele */
   offer: string;
+  /** tipo de serviço escolhido no Radar (ex.: "Tráfego pago e redes sociais") */
+  offerKind: string;
+  /** por que esta empresa é oportunidade para esse serviço (ex.: "12 avaliações"); "" se não for */
+  opportunity: string;
   /** como assinar (opcional) */
   sellerName: string;
   company: {
@@ -17,6 +21,8 @@ export type ApproachInput = {
     city: string;
     district: string;
     hasWebsite: boolean;
+    rating: number | null;
+    reviews: number | null;
   };
 };
 
@@ -26,10 +32,10 @@ Regras:
 - Português do Brasil, tom cordial e direto, como uma pessoa real escreveria. Nada de linguagem de anúncio.
 - No máximo 5 frases curtas, em até 3 parágrafos. Sem listas, sem hashtags, no máximo 1 emoji.
 - Cumprimente e cite o nome do negócio. Mostre que você olhou o negócio, usando só os dados fornecidos.
-- Se o negócio não tem site, mencione isso com delicadeza, como oportunidade, sem criticar.
+- Se houver um sinal de oportunidade, mencione só ele, com delicadeza e sem criticar, ligado ao serviço oferecido (ex.: sem site para quem faz sites; poucas avaliações para quem faz tráfego ou cuida do perfil no Google; muito movimento para quem faz automação de atendimento).
 - Diga em uma frase o que o profissional oferece e o benefício concreto para ESTE tipo de negócio.
 - Termine com uma pergunta simples e sem pressão, que convide a responder.
-- Não invente fatos (avaliações, números, preços, prazos, promoções, nomes de pessoas). Não prometa resultados.
+- Não invente fatos (números, preços, prazos, promoções, nomes de pessoas). Nota e avaliações só se vierem nos dados. Não prometa resultados.
 - Se o nome de quem assina for fornecido, apresente-se com ele no início. Se não, não use nome nem deixe espaço para preencher.
 - Responda SOMENTE com o texto da mensagem, sem aspas e sem comentários.`;
 
@@ -40,6 +46,9 @@ function userPrompt(i: ApproachInput) {
     `Segmento: ${c.segment}`,
     `Local: ${[c.district, c.city].filter(Boolean).join(", ")}`,
     `Tem site cadastrado no Google: ${c.hasWebsite ? "sim" : "não"}`,
+    ...(c.reviews !== null ? [`Avaliações no Google: ${c.reviews}${c.rating ? ` (nota ${c.rating.toFixed(1).replace(".", ",")})` : ""}`] : []),
+    `Tipo de serviço: ${i.offerKind || "(não informado)"}`,
+    `Sinal de oportunidade: ${i.opportunity || "(nenhum específico)"}`,
     `O que eu ofereço: ${i.offer}`,
     `Meu nome (para assinar): ${i.sellerName || "(não informado)"}`,
   ].join("\n");

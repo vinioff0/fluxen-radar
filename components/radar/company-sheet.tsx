@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Company } from "./data";
-import { IconClock, IconClose, IconGlobe, IconPhone, IconPin } from "./icons";
+import { IconClock, IconClose, IconGlobe, IconPhone, IconPin, IconStar } from "./icons";
 import { useSavedLeads } from "./leads-store";
 import { ApproachPanel } from "./approach-panel";
 import { SaveLeadButton } from "./save-lead-button";
 import { SegmentIcon } from "./segment-icon";
 import { cx, DemoBadge, IconButton } from "./ui";
+import { opportunityReason, ratingText } from "@/lib/offers";
+import { useOfferKind } from "./offer-kind-store";
 
 function Fact({ icon, label, children, wide }: { icon: ReactNode; label: string; children: ReactNode; wide?: boolean }) {
   return (
@@ -23,6 +25,8 @@ function Fact({ icon, label, children, wide }: { icon: ReactNode; label: string;
 
 function SheetBody({ company, onClose, variant }: { company: Company; onClose: () => void; variant: "d" | "m" }) {
   const leads = useSavedLeads();
+  const offerKind = useOfferKind();
+  const reason = opportunityReason(offerKind, company);
   const lead = leads.find((l) => l.companyId === company.id);
   const [draft, setDraft] = useState("");
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -93,12 +97,21 @@ function SheetBody({ company, onClose, variant }: { company: Company; onClose: (
           <Fact icon={<IconGlobe size={13} />} label="Site">
             {company.hasWebsite ? "Tem site" : <span className="font-medium text-signal">Sem site</span>}
           </Fact>
+          {ratingText(company) && (
+            <Fact icon={<IconStar size={13} />} label="No Google">
+              {ratingText(company)}
+            </Fact>
+          )}
+
           {company.hours && (
             <Fact icon={<IconClock size={13} />} label="Horário" wide>
               <span className="text-[13px]">{company.hours}</span>
             </Fact>
           )}
         </dl>
+        {reason && (
+          <p className="mt-2 rounded-lg bg-signal/12 px-3 py-2 text-[12.5px] font-medium text-signal">Oportunidade para o que você vende: {reason}</p>
+        )}
         {company.sourceUrl && (
           <a
             href={company.sourceUrl}

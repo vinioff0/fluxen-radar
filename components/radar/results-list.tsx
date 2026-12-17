@@ -6,6 +6,8 @@ import { IconBookmarkFilled, IconClose } from "./icons";
 import { SaveLeadButton } from "./save-lead-button";
 import { SegmentIcon } from "./segment-icon";
 import { cx } from "./ui";
+import { offerInfo, opportunityReason } from "@/lib/offers";
+import { useOfferKind } from "./offer-kind-store";
 
 type Props = {
   companies: Company[];
@@ -24,8 +26,8 @@ type Props = {
     emptySegments: Segment[];
     onRemoveSegments: (segments: Segment[]) => void;
     onClearQuery: () => void;
-    /** filtro “só sem site” ligado */
-    withoutSite: boolean;
+    /** filtro “só oportunidades” ligado */
+    onlyOpportunities: boolean;
     onShowAll: () => void;
     /** quantas empresas a busca trouxe, antes dos filtros */
     foundTotal: number;
@@ -60,6 +62,8 @@ export function ResultsList({
   activeFilters,
 }: Props) {
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
+  const offerKind = useOfferKind();
+  const offer = offerInfo(offerKind);
 
   // Seleção feita pelo mapa: traz o item correspondente para a área visível da lista.
   useEffect(() => {
@@ -78,9 +82,9 @@ export function ResultsList({
     } else if (f?.query) {
       title = `Nada encontrado para “${f.query}”`;
       text = "A busca por nome ou bairro filtra só as empresas já carregadas. Apague o texto para ver todas.";
-    } else if (f?.withoutSite) {
-      title = `${noneOf(f.searchedSegment ?? (f.segments.length === 1 ? f.segments[0] : undefined))} sem site${where}`;
-      text = "Todas as empresas desta busca têm site cadastrado no Google. Tente outro segmento, uma cidade vizinha ou carregue mais resultados.";
+    } else if (f?.onlyOpportunities) {
+      title = `${noneOf(f.searchedSegment ?? (f.segments.length === 1 ? f.segments[0] : undefined))} ${offer.countLabel ?? ""}${where}`;
+      text = "Nenhuma empresa desta busca passa no critério do que você vende. Tente outro segmento, uma cidade vizinha ou carregue mais resultados.";
     } else if (f && f.segments.length > 0) {
       title = "Nenhuma empresa com os segmentos marcados";
       text = `${f.city} tem empresas, mas nenhuma destes segmentos. Desmarque algum:`;
@@ -91,16 +95,16 @@ export function ResultsList({
         <p className="mx-auto mt-1.5 max-w-[36ch] text-[13px] leading-relaxed text-muted">{text}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-1.5">
           {f?.query && <ActiveFilter label={`Busca: “${f.query}”`} onRemove={f.onClearQuery} />}
-          {f?.withoutSite && f.foundTotal > 0 && !f.query && (
+          {f?.onlyOpportunities && f.foundTotal > 0 && !f.query && (
             <button
               type="button"
               onClick={f.onShowAll}
               className="inline-flex h-9 items-center rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-paper"
             >
-              Mostrar também quem tem site
+              Mostrar todas as empresas
             </button>
           )}
-          {f && !f.searchedSegment && f.segments.length > 0 && !f.query && !f.withoutSite &&
+          {f && !f.searchedSegment && f.segments.length > 0 && !f.query && !f.onlyOpportunities &&
             f.segments.map((s) => <ActiveFilter key={s} label={s} onRemove={() => f.onRemoveSegments([s])} />)}
         </div>
       </div>
@@ -184,10 +188,10 @@ export function ResultsList({
                         <span className="truncate">{c.district}</span>
                       </>
                     )}
-                    {!c.hasWebsite && (
+                    {opportunityReason(offerKind, c) && (
                       <span className="inline-flex shrink-0 items-center gap-1 rounded bg-signal/12 px-1.5 py-px text-[11px] font-medium text-signal">
                         <span aria-hidden="true" className="size-1.5 rounded-full bg-signal shadow-[0_0_6px_var(--color-signal)]" />
-                        Sem site
+                        {opportunityReason(offerKind, c)}
                       </span>
                     )}
                     {c.flags?.closed && (

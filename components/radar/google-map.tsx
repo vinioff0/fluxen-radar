@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Company } from "./data";
+import { isOpportunity } from "@/lib/offers";
+import { useOfferKind } from "./offer-kind-store";
 
 /**
  * Mapa do Google com os resultados do Radar.
@@ -99,7 +101,6 @@ function pinElement(c: Company, delayMs: number) {
   const el = document.createElement("div");
   el.className = "gpin";
   if (c.flags?.closed) el.classList.add("gpin-closed");
-  else if (c.hasWebsite) el.classList.add("gpin-has-site");
   el.style.setProperty("--d", `${delayMs}ms`);
   const dot = document.createElement("span");
   dot.className = "gpin-dot";
@@ -235,6 +236,17 @@ export function GoogleMap({ companies, selectedId, hoveredId, savedIds, onSelect
   useEffect(() => {
     paintPins(markers.current, selectedId, hoveredId, savedIds);
   }, [selectedId, hoveredId, savedIds, companies]);
+
+  // Pino aceso (ciano) = oportunidade para o que a pessoa vende; apagado = não é.
+  // "gpin-has-site" é o nome antigo da classe do pino apagado (globals.css).
+  const offerKind = useOfferKind();
+  useEffect(() => {
+    const byId = new Map(companies.map((c) => [c.id, c]));
+    for (const [id, { el }] of markers.current) {
+      const c = byId.get(id);
+      el.classList.toggle("gpin-has-site", !!c && !c.flags?.closed && !isOpportunity(offerKind, c));
+    }
+  }, [companies, offerKind, map, libs]);
 
   // Leva o mapa até a empresa escolhida na lista.
   useEffect(() => {

@@ -12,6 +12,8 @@ import { dismissLeadsError, useLeadsState, useSavedLeads } from "./leads-store";
 import { setLastSearch } from "./last-search-store";
 import { Onboarding } from "./onboarding";
 import { useProfile } from "./profile-store";
+import { useOfferKind } from "./offer-kind-store";
+import { isOpportunity, offerInfo } from "@/lib/offers";
 import { GoogleMap } from "./google-map";
 import { MapCanvas } from "./map-canvas";
 import { ResultsList } from "./results-list";
@@ -21,7 +23,7 @@ import { SequenceMode } from "./sequence-mode";
 import { Chip, cx, DemoBadge, Stat } from "./ui";
 import { useRemote } from "./use-remote";
 
-const EMPTY_FILTERS: Filters = { offer: "", query: "", segments: [], state: "", cityCode: "", city: "", withoutSite: false };
+const EMPTY_FILTERS: Filters = { offer: "", query: "", segments: [], state: "", cityCode: "", city: "", onlyOpportunities: false };
 
 const BY_SEGMENT = companySource.capabilities.searchBy === "cidade-e-segmento";
 const MAP_KIND = companySource.capabilities.map;
@@ -132,21 +134,26 @@ function Workspace({ initial, firstAccess }: { initial: Filters; firstAccess: bo
     return q ? all.filter((c) => normalizeText(`${c.name} ${c.district}`).includes(q)) : all;
   }, [allCompanies, filters.query]);
 
+  // O que a pessoa vende decide o que é oportunidade (sem site, pouca presença, nota baixa…).
+  const offerKind = useOfferKind();
+  const offer = offerInfo(offerKind);
+  const onlyOpp = filters.onlyOpportunities && offer.onlyLabel !== null;
+
   const results = useMemo(
     () =>
       inCity.filter(
         (c) =>
-          (filters.segments.length === 0 || filters.segments.includes(c.segment)) && (!filters.withoutSite || !c.hasWebsite),
+          (filters.segments.length === 0 || filters.segments.includes(c.segment)) && (!onlyOpp || isOpportunity(offerKind, c)),
       ),
-    [inCity, filters.segments, filters.withoutSite],
+    [inCity, filters.segments, onlyOpp, offerKind],
   );
 
-  // Oportunidades: quantas empresas da busca (antes do filtro "sem site") não têm site.
+  // Oportunidades: quantas empresas da busca (antes do filtro "só oportunidades") servem para o que a pessoa vende.
   const pool = useMemo(
     () => inCity.filter((c) => filters.segments.length === 0 || filters.segments.includes(c.segment)),
     [inCity, filters.segments],
   );
-  const withoutSiteCount = pool.filter((c) => !c.hasWebsite && !c.flags?.closed).length;
+  const opportunityCount = pool.filter((c) => isOpportunity(offerKind, c) && !c.flags?.closed).length;
   const searching = search.status === "loading" || !!extra?.loading;
 
   // Resumo da busca (só contagens) para a página Planos mostrar a oportunidade real.
@@ -196,7 +203,7 @@ function Workspace({ initial, firstAccess }: { initial: Filters; firstAccess: bo
     panelRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const listKey = `${filters.state}-${filters.cityCode}-${filters.segments.join(",")}-${filters.withoutSite ? "s" : "t"}`;
+  const listKey = `${filters.state}-${filters.cityCode}-${filters.segments.join(",")}-${onlyOpp ? `s-${offerKind}` : "t"}`;
   const active = activeFilterCount(filters);
 
   // Por que não há lista: sem estado/cidade, carregando, erro ou cidade fora da demonstração.
@@ -352,8 +359,8 @@ function Workspace({ initial, firstAccess }: { initial: Filters; firstAccess: bo
               )}
             </button>
           </div>
-          {!notice && pool.length > 0 && (
-            <OpportunityBar total={pool.length} withoutSite={withoutSiteCount} segment={searchSegment ?? filters.segments[0]} />
+          {!notice && pool.length > 0 && offer.countLabel && (
+            <OpportunityBar total={pool.length} count={opportunityCount} label={offer.countLabel} segment={searchSegment ?? filters.segments[0]} />
           )}
           {!notice && notSavedYet > 0 && (
             <div className="border-b border-line bg-surface px-4 py-3 sm:px-5">
@@ -404,8 +411,8 @@ function Workspace({ initial, firstAccess }: { initial: Filters; firstAccess: bo
                   emptySegments,
                   onRemoveSegments: removeSegments,
                   onClearQuery: () => changeFilters({ ...filters, query: "" }),
-                  withoutSite: filters.withoutSite,
-                  onShowAll: () => changeFilters({ ...filters, withoutSite: false }),
+                  onlyOpportunities: onlyOpp,
+                  onShowAll: () => changeFilters({ ...filters, onlyOpportunities: false }),
                   foundTotal: allCompanies.length,
                   searchedSegment: searchSegment ?? undefined,
                 }}
@@ -433,7 +440,7 @@ function Workspace({ initial, firstAccess }: { initial: Filters; firstAccess: bo
               <span>
                 {companySource.isDemo
                   ? "Estados e municípios vêm do IBGE. As empresas, endereços e telefones são fictícios (demonstração) e existem só para algumas cidades."
-                  : `Estados e municípios: IBGE. Dados das empresas: ${companySource.capabilities.attribution}. “Sem site” quer dizer que nenhum site está cadastrado no Google; confira antes de abordar.`}
+                  : `Estados e municípios: IBGE. Dados das empresas: ${companySource.capabilities.attribution}. Site, nota e avaliações são os cadastrados no Google: use como pista e confira antes de abordar.`}
               </span>
             </p>
           </div>
@@ -469,9 +476,9 @@ function Workspace({ initial, firstAccess }: { initial: Filters; firstAccess: bo
                 notice && notice !== "carregando"
                   ? MAP_NOTICE[notice]
                   : filteredOut
-                    ? filters.withoutSite && !filters.query
+                    ? onlyOpp && !filters.query
                       ? {
-                          title: `${noneOf(searchSegment ?? undefined)} sem site em ${filters.city}`,
+                          title: `${noneOf(searchSegment ?? undefined)} ${offer.countLabel} em ${filters.city}`,
                           text: "Tente outro segmento ou uma cidade vizinha.",
                         }
                       : {
@@ -539,7 +546,11 @@ function Workspace({ initial, firstAccess }: { initial: Filters; firstAccess: bo
                       {results.length}
                     </span>{" "}
                     {results.length === 1 ? "empresa no mapa" : "empresas no mapa"}
-                    {!companySource.isDemo && withoutSiteCount > 0 && <>, {withoutSiteCount} sem site</>}
+                    {offer.countLabel && opportunityCount > 0 && (
+                      <>
+                        , {opportunityCount} {offer.countLabel}
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -751,15 +762,15 @@ function NoMapPanel({ count, city, state }: { count: number; city: string; state
 
 /* --------------------- Barra de oportunidades --------------------- */
 
-/** Proporção de empresas sem site na busca atual: a métrica que importa para quem vende presença online. */
-function OpportunityBar({ total, withoutSite, segment }: { total: number; withoutSite: number; segment?: Segment }) {
-  const share = total ? withoutSite / total : 0;
+/** Proporção de oportunidades na busca atual, pelo critério do que a pessoa vende. */
+function OpportunityBar({ total, count, label, segment }: { total: number; count: number; label: string; segment?: Segment }) {
+  const share = total ? count / total : 0;
   return (
     <div className="border-b border-line bg-surface px-4 py-3 sm:px-5">
       <p className="flex items-baseline justify-between gap-3 text-[13px]">
         <span className="text-ink-soft">
-          <span className="text-[15px] font-semibold tabular-nums text-signal">{withoutSite}</span> de{" "}
-          <span className="tabular-nums">{total}</span> {segment ? segment.toLowerCase() : "empresas"} sem site
+          <span className="text-[15px] font-semibold tabular-nums text-signal">{count}</span> de{" "}
+          <span className="tabular-nums">{total}</span> {segment ? segment.toLowerCase() : "empresas"} {label}
         </span>
         <span className="text-[12px] tabular-nums text-muted">{Math.round(share * 100)}%</span>
       </p>

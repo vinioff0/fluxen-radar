@@ -247,3 +247,8 @@ export const IconUser = (p: IconProps) => (
     <path d="M4 16.5c.8-2.9 3.2-4.5 6-4.5s5.2 1.6 6 4.5" />
   </Base>
 );
+export const IconStar = (p: IconProps) => (
+  <Base {...p}>
+    <path d="m10 3.2 2.05 4.17 4.6.67-3.33 3.24.79 4.58L10 13.7l-4.11 2.16.79-4.58-3.33-3.24 4.6-.67L10 3.2Z" />
+  </Base>
+);

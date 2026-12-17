@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { OFFERS, offerInfo } from "@/lib/offers";
+import { setOfferKind, useOfferKind } from "./offer-kind-store";
 import { SEGMENTS, type Segment } from "./data";
 import { Combobox, type ComboOption } from "./combobox";
 import { IconBox, IconChevronDown, IconFilter, IconMap, IconPin, IconSearch } from "./icons";
@@ -19,8 +21,8 @@ export type Filters = {
   cityCode: string;
   /** nome do município segundo o IBGE, só para exibição */
   city: string;
-  /** mostrar só empresas sem site informado */
-  withoutSite: boolean;
+  /** mostrar só as oportunidades para o que a pessoa vende (sem site, pouca presença…) */
+  onlyOpportunities: boolean;
 };
 
 /** Barra de busca por nome/bairro (fica no topo do painel). */
@@ -41,7 +43,7 @@ export function QueryBar({ value, onChange }: { value: string; onChange: (v: str
 }
 
 export function activeFilterCount(f: Filters) {
-  return f.segments.length + (f.withoutSite ? 1 : 0);
+  return f.segments.length + (f.onlyOpportunities ? 1 : 0);
 }
 
 /**
@@ -66,7 +68,9 @@ export function FiltersSection({
 }) {
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => onChange({ ...filters, [key]: value });
   const { profile } = useProfile();
-  const active = activeFilterCount(filters);
+  const offerKind = useOfferKind();
+  const offer = offerInfo(offerKind);
+  const active = offer.onlyLabel ? activeFilterCount(filters) : filters.segments.length;
 
   function toggleSegment(segment: Segment) {
     const has = filters.segments.includes(segment);
@@ -86,6 +90,7 @@ export function FiltersSection({
         cityCode={filters.cityCode}
         onChange={(state, cityCode, city) => onChange({ ...filters, state, cityCode, city })}
       />
+      <OfferPicker />
       {/* Cabeçalho recolhível */}
       <button
         type="button"
@@ -143,32 +148,58 @@ export function FiltersSection({
           </div>
         </fieldset>
 
-        <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 transition-colors hover:border-line-strong">
-          <input
-            type="checkbox"
-            checked={filters.withoutSite}
-            onChange={(e) => set("withoutSite", e.target.checked)}
-            className="mt-0.5 size-4 shrink-0 accent-[var(--color-blue)]"
-          />
-          <span>
-            <span className="block text-[14px] font-medium text-ink">Só empresas sem site</span>
-            <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">Sem site informado no Google: boas oportunidades para quem vende presença online.</span>
-          </span>
-        </label>
+        {offer.onlyLabel && (
+          <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 transition-colors hover:border-line-strong">
+            <input
+              type="checkbox"
+              checked={filters.onlyOpportunities}
+              onChange={(e) => set("onlyOpportunities", e.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-[var(--color-blue)]"
+            />
+            <span>
+              <span className="block text-[14px] font-medium text-ink">{offer.onlyLabel}</span>
+              <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{offer.rule}</span>
+            </span>
+          </label>
+        )}
 
         <div className="mt-5">
-          <FieldLabel htmlFor="offer">O que você vende</FieldLabel>
+          <FieldLabel htmlFor="offer">Descreva seu serviço (para a IA)</FieldLabel>
           <TextField
             id="offer"
             icon={<IconBox size={17} />}
             value={profile.offer}
             onChange={(v) => saveProfile({ offer: v })}
-            placeholder="Ex.: criação de sites, contabilidade…"
+            placeholder="Ex.: chatbot de WhatsApp para agendamento"
           />
-          <p className="mt-1.5 text-[12px] leading-relaxed text-muted">Fica salvo na sua conta e é usado pela IA para escrever as mensagens. Não filtra os resultados.</p>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-muted">Fica salvo na sua conta e é usado pela IA para escrever as mensagens.</p>
         </div>
       </div>
     </div>
+  );
+}
+
+/** "O que você vende": decide o que o Radar destaca como oportunidade. Sempre visível. */
+function OfferPicker() {
+  const kind = useOfferKind();
+  const offer = offerInfo(kind);
+  return (
+    <fieldset className="mt-5">
+      <legend className="contents">
+        <SectionLabel>O que você vende</SectionLabel>
+      </legend>
+      <div className="flex flex-wrap gap-1.5">
+        {OFFERS.map((o) => (
+          <Chip key={o.id} selected={kind === o.id} onClick={() => setOfferKind(o.id)}>
+            {o.short}
+          </Chip>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] leading-relaxed text-muted">
+        <span className="text-ink-soft">{offer.label}</span> ({offer.examples}).{" "}
+        {offer.onlyLabel ? `Oportunidade: ${offer.rule.charAt(0).toLowerCase()}${offer.rule.slice(1)}` : offer.rule}
+      </p>
+    </fieldset>
   );
 }
 

@@ -70,6 +70,10 @@ export type Company = {
   phone: string;
   hours: string;
   hasWebsite: boolean;
+  /** nota média no Google (1 a 5); ausente: sem dado */
+  rating?: number;
+  /** número de avaliações no Google; ausente: sem dado (0 = nenhuma avaliação) */
+  reviews?: number;
   /** posição no mapa ilustrativo, em % (dados de demonstração). Sem valor, o mapa calcula uma posição. */
   x?: number;
   y?: number;
@@ -251,6 +255,9 @@ export const DEMO_COMPANIES: Company[] = Object.entries(SEEDS).flatMap(([city, s
     phone: `(${DDD[city]}) 0000-0000`,
     hours: HOURS[i % HOURS.length],
     hasWebsite,
+    // Nota e avaliações fictícias e fixas (variam por empresa), para a demonstração ter oportunidades de todos os tipos.
+    rating: [4.8, 4.1, 4.6, 3.9, 4.4, 4.7][(i + name.length) % 6],
+    reviews: [8, 230, 41, 15, 120, 64, 3, 310][(i * 3 + name.length) % 8],
     x,
     y,
   }));

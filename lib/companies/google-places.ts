@@ -20,8 +20,8 @@ import type { Company, Segment } from "../../components/radar/data";
 export const TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
 
 /**
- * Campos pedidos. Telefone, site e horário colocam a requisição na faixa Enterprise
- * (Text Search Enterprise). Não pedir campos "Atmosphere" (avaliações, etc.), que custam mais.
+ * Campos pedidos. Telefone, site, horário, nota e número de avaliações ficam na faixa Enterprise
+ * (Text Search Enterprise). Não pedir campos "Atmosphere" (textos das avaliações, etc.), que custam mais.
  */
 export const FIELD_MASK = [
   "places.id",
@@ -34,6 +34,8 @@ export const FIELD_MASK = [
   "places.googleMapsUri",
   "places.nationalPhoneNumber",
   "places.websiteUri",
+  "places.rating",
+  "places.userRatingCount",
   "places.regularOpeningHours.weekdayDescriptions",
   "nextPageToken",
 ].join(",");
@@ -120,6 +122,8 @@ export type GooglePlace = {
   googleMapsUri?: string;
   nationalPhoneNumber?: string;
   websiteUri?: string;
+  rating?: number;
+  userRatingCount?: number;
   regularOpeningHours?: { weekdayDescriptions?: string[] };
 };
 
@@ -174,6 +178,9 @@ export function mapPlace(place: GooglePlace, segment: Segment, ctx: CityContext)
     phone: place.nationalPhoneNumber ?? "",
     hours: place.regularOpeningHours?.weekdayDescriptions?.join(" · ") ?? "",
     hasWebsite: Boolean(place.websiteUri),
+    // Sem userRatingCount no retorno, o Google não tem avaliações desta empresa.
+    rating: typeof place.rating === "number" ? place.rating : undefined,
+    reviews: typeof place.userRatingCount === "number" ? place.userRatingCount : 0,
     lat: place.location?.latitude,
     lng: place.location?.longitude,
     sourceUrl: place.googleMapsUri,
