@@ -1,4 +1,5 @@
 import { AiNotConfiguredError, AiRequestError, generateApproach } from "@/lib/ai/abordagem";
+import { isAdminUser } from "@/lib/admin";
 import { checkAi, readUsage } from "@/lib/plans";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -51,7 +52,8 @@ export async function POST(request: Request) {
   // Limite do plano (grátis: total da conta; pagos: por mês), conferido antes de chamar a IA.
   let left: number;
   try {
-    const check = checkAi(await readUsage(supabase));
+    // Conta de dono (ADMIN_EMAILS): acesso total, sem limite de IA.
+    const check = isAdminUser(auth.user) ? { ok: true as const, left: 9999 } : checkAi(await readUsage(supabase));
     if (!check.ok) {
       return Response.json({ erro: check.message, upgrade: check.upgrade, limite: "ia", restantes: 0 }, { status: 402 });
     }

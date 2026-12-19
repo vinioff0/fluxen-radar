@@ -1,5 +1,6 @@
 import { searchGooglePlaces } from "@/lib/companies/google-places";
 import { cityBounds, errorResponse, googleApiKey, parseSegment, resolveCity } from "@/lib/companies/server";
+import { isAdminUser } from "@/lib/admin";
 import { checkSearch, readUsage } from "@/lib/plans";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -35,7 +36,8 @@ export async function GET(request: Request) {
         console.error("[api/empresas] uso do plano:", err instanceof Error ? err.message : err, "— rodou supabase/03-planos.sql?");
         return Response.json({ erro: "Não foi possível conferir seu plano agora. Tente de novo em instantes." }, { status: 503 });
       }
-      const check = checkSearch(usage);
+      // Conta de dono (ADMIN_EMAILS): acesso total, sem limite de buscas.
+      const check = isAdminUser(auth.user) ? { ok: true as const } : checkSearch(usage);
       if (!check.ok) return Response.json({ erro: check.message, upgrade: check.upgrade, limite: "buscas" }, { status: 402 });
     }
 

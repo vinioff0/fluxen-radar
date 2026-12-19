@@ -2,6 +2,8 @@ import { AiNotConfiguredError, AiRequestError } from "@/lib/ai/abordagem";
 import { cleanTemplate, generateTemplate } from "@/lib/ai/modelo";
 import { isChannel, isTone } from "@/lib/message-templates";
 import { isOfferKind } from "@/lib/offers";
+import type { User } from "@supabase/supabase-js";
+import { isAdminUser } from "@/lib/admin";
 import { nextPlan, readUsage, TEMPLATE_AI, templateAiLimitMessage } from "@/lib/plans";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -22,9 +24,11 @@ function monthStartSaoPaulo() {
 }
 
 /** Plano, regra e quantos modelos com IA já foram gerados no período que vale. */
-async function templateAiUse(supabase: Awaited<ReturnType<typeof supabaseServer>>, userId: string) {
+async function templateAiUse(supabase: Awaited<ReturnType<typeof supabaseServer>>, user: User) {
   const usage = await readUsage(supabase);
-  const rule = TEMPLATE_AI[usage.planId];
+  // Conta de dono (ADMIN_EMAILS): acesso total, sem limite de modelos com IA.
+  const rule = isAdminUser(user) ? { limit: 9999, period: "mes" as const } : TEMPLATE_AI[usage.planId];
+  const userId = user.id;
   let query = supabase.from("template_generations").select("id", { count: "exact", head: true }).eq("user_id", userId);
   if (rule.period === "mes") query = query.gte("created_at", monthStartSaoPaulo());
   const { count, error } = await query;
@@ -47,7 +51,7 @@ export async function POST(request: Request) {
 
   let left: number;
   try {
-    const { usage, rule, count } = await templateAiUse(supabase, auth.user.id);
+    const { usage, rule, count } = await templateAiUse(supabase, auth.user);
     left = rule.limit - count;
     if (left <= 0) {
       return Response.json(
@@ -93,7 +97,7 @@ export async function GET() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return Response.json({ erro: "Entre na sua conta." }, { status: 401 });
   try {
-    const { usage, rule, count } = await templateAiUse(supabase, auth.user.id);
+    const { usage, rule, count } = await templateAiUse(supabase, auth.user);
     return Response.json(
       { plano: usage.planId, limite: rule.limit, periodo: rule.period, usados: count, restantes: Math.max(0, rule.limit - count) },
       { headers: { "cache-control": "no-store" } },
