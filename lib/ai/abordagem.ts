@@ -66,6 +66,11 @@ export class AiRequestError extends Error {
 }
 
 export async function generateApproach(input: ApproachInput, opts: { apiKey: string | undefined; signal?: AbortSignal }) {
+  return askClaude(SYSTEM, userPrompt(input), opts);
+}
+
+/** Uma pergunta ao Claude (só no servidor); devolve o texto da resposta. */
+export async function askClaude(system: string, user: string, opts: { apiKey: string | undefined; signal?: AbortSignal }) {
   const apiKey = opts.apiKey?.trim();
   if (!apiKey) throw new AiNotConfiguredError("ANTHROPIC_API_KEY ausente");
 
@@ -82,8 +87,8 @@ export async function generateApproach(input: ApproachInput, opts: { apiKey: str
       // e pede esforço baixo (a tarefa é simples), o que reduz o raciocínio e o custo.
       max_tokens: 2000,
       output_config: { effort: "low" },
-      system: SYSTEM,
-      messages: [{ role: "user", content: userPrompt(input) }],
+      system,
+      messages: [{ role: "user", content: user }],
     }),
     signal: opts.signal,
   });

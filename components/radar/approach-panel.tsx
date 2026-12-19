@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { LimitCard } from "@/components/plans/limit-card";
 import { aiAllowance } from "@/lib/plans";
-import { buildTemplate } from "@/lib/templates";
+import { useReadyMessage } from "@/components/messages/ready-message";
 import { whatsappLink, whatsappNumber } from "@/lib/whatsapp";
 import { requestAiMessage } from "./ai-message";
 import type { Company } from "./data";
@@ -38,6 +38,7 @@ export function ApproachPanel({
 }) {
   const { profile, status: profileStatus } = useProfile();
   const usage = useUsage();
+  const readyMessage = useReadyMessage();
   const leads = useSavedLeads();
   const lead = leads.find((l) => l.companyId === company.id);
   const message = lead ? lead.note : draft;
@@ -73,7 +74,7 @@ export function ApproachPanel({
 
   function applyTemplate() {
     const index = source?.kind === "pronta" ? source.index + 1 : 0;
-    setMessage(buildTemplate({ company, offer: profile.offer, sellerName: profile.sellerName }, index));
+    setMessage(readyMessage(company, profile, index));
     setSource({ kind: "pronta", index });
     setError(null);
     setLimit(null);

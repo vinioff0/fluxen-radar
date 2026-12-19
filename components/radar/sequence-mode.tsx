@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { LimitCard } from "@/components/plans/limit-card";
 import { aiAllowance } from "@/lib/plans";
-import { buildTemplate, TEMPLATE_COUNT } from "@/lib/templates";
+import { useReadyMessage } from "@/components/messages/ready-message";
 import { whatsappLink, whatsappNumber } from "@/lib/whatsapp";
 import { requestAiMessage } from "./ai-message";
 import type { Company } from "./data";
@@ -236,6 +236,7 @@ function Runner({
 }) {
   const { profile } = useProfile();
   const usage = useUsage();
+  const readyMessage = useReadyMessage();
   const [index, setIndex] = useState(0);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [messages, setMessages] = useState<Record<string, { text: string; template: number }>>({});
@@ -252,8 +253,8 @@ function Runner({
   );
 
   // Mensagem pronta já preenchida; os modelos se alternam entre um negócio e outro.
-  const template = (c: Company, n: number) => buildTemplate({ company: c, offer: profile.offer, sellerName: profile.sellerName }, n);
-  const current = company ? (messages[company.id] ?? { text: template(company, index % TEMPLATE_COUNT), template: index % TEMPLATE_COUNT }) : null;
+  const template = (c: Company, n: number) => readyMessage(c, profile, n);
+  const current = company ? (messages[company.id] ?? { text: template(company, index), template: index }) : null;
   const setText = (text: string) => company && current && setMessages((m) => ({ ...m, [company.id]: { ...current, text } }));
 
   const wa = company ? whatsappNumber(company.phone ?? "") : null;

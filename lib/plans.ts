@@ -90,7 +90,11 @@ export function planFeatures(p: PlanInfo): string[] {
     p.aiLifetime !== null ? `${p.aiLifetime} mensagens com IA para testar` : `${p.aiPerMonth} mensagens com IA por mês`,
     p.maxLeads !== null ? `Até ${p.maxLeads} leads salvos` : "Leads salvos sem limite",
     "Mensagens prontas sem limite",
+    p.id === "gratis"
+      ? `${TEMPLATE_AI.gratis.limit} modelos de mensagem com IA`
+      : `${TEMPLATE_AI[p.id].limit} modelos de mensagem com IA por mês`,
     "Leads em lista e em quadro",
+    ...(p.id === "gratis" ? [] : ["Resultados e análise da prospecção"]),
   ];
 }
 
@@ -198,6 +202,40 @@ export function checkAi(u: Usage): LimitCheck {
       ? `${head} Assine o ${up.name} para gerar até ${up.aiPerMonth} por mês. As mensagens prontas continuam liberadas.`
       : `${head} O limite volta no dia 1º. As mensagens prontas continuam liberadas.`,
   };
+}
+
+/* ------------------------- Página Mensagens ------------------------- */
+
+/** Modelos gerados com IA na página Mensagens: grátis = total da conta; pagos = por mês. */
+export const TEMPLATE_AI: Record<PlanId, { limit: number; period: "total" | "mes" }> = {
+  gratis: { limit: 2, period: "total" },
+  essencial: { limit: 30, period: "mes" },
+  pro: { limit: 100, period: "mes" },
+};
+
+/** Modelos salvos: grátis até 2 (conferido no banco, supabase/08-mensagens.sql); pagos sem limite. */
+export const MAX_TEMPLATES: Record<PlanId, number | null> = { gratis: 2, essencial: null, pro: null };
+
+/** A página Resultados é dos planos pagos. */
+export function hasResults(planId: PlanId) {
+  return planId !== "gratis";
+}
+
+export function templateAiLimitMessage(planId: PlanId) {
+  const t = TEMPLATE_AI[planId];
+  const up = nextPlan(planId);
+  const head =
+    t.period === "total"
+      ? `Você usou os ${t.limit} modelos com IA do plano grátis.`
+      : `Você usou os ${t.limit} modelos com IA do seu plano neste mês.`;
+  return up
+    ? `${head} Assine o ${up.name} para gerar até ${TEMPLATE_AI[up.id].limit} por mês. Os modelos da biblioteca continuam liberados.`
+    : `${head} O limite volta no dia 1º. Os modelos da biblioteca continuam liberados.`;
+}
+
+export function templateLimitMessage() {
+  const up = nextPlan("gratis")!;
+  return `O plano grátis guarda até ${MAX_TEMPLATES.gratis} modelos. Apague um ou assine o ${up.name} para salvar sem limite.`;
 }
 
 export function leadLimitMessage(maxLeads: number | null) {

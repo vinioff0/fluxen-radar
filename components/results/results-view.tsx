@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { dueLeads, FINAL_STATUSES, LEAD_STATUSES, useSavedLeads, type LeadStatus, type SavedLead } from "@/components/radar/leads-store";
 import { supabase, supabaseConfigured } from "@/lib/supabase/client";
+import { IconCheck } from "@/components/radar/icons";
+import { useUsage } from "@/components/radar/usage-store";
+import { hasResults, nextPlan } from "@/lib/plans";
 
 /**
  * Página Resultados: o que a pessoa já fez no Radar.
@@ -346,5 +349,76 @@ function TopList({ title, empty, rows }: { title: string; empty: string; rows: [
         </ol>
       )}
     </section>
+  );
+}
+
+/* ------------------------- Acesso por plano ------------------------- */
+
+/** Resultados é dos planos pagos: no grátis, mostra o que a página traz e o caminho para assinar. */
+export function ResultsPage() {
+  const usage = useUsage();
+  if (usage.status === "idle" || usage.status === "loading") {
+    return (
+      <div className="h-full">
+        <header className="flex h-16 items-center border-b border-line bg-surface px-4 sm:px-6">
+          <h1 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Resultados</h1>
+        </header>
+        <p role="status" className="px-6 py-10 text-[14px] text-muted">
+          Carregando…
+        </p>
+      </div>
+    );
+  }
+  if (usage.status === "ready" && !hasResults(usage.usage.planId)) return <ResultsLocked />;
+  return <ResultsView />;
+}
+
+function ResultsLocked() {
+  const up = nextPlan("gratis")!;
+  return (
+    <div className="scroll-thin h-full overflow-y-auto">
+      <header className="flex h-16 items-center border-b border-line bg-surface px-4 sm:px-6">
+        <h1 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Resultados</h1>
+      </header>
+      <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="rounded-2xl border border-line bg-surface p-6 sm:p-8">
+          <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-xl bg-blue-tint text-blue-ink">
+            <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4" y="9" width="12" height="8" rx="2" />
+              <path d="M7 9V6.5a3 3 0 0 1 6 0V9" />
+            </svg>
+          </span>
+          <h2 className="mt-4 text-balance text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[28px]">
+            Resultados é dos planos pagos
+          </h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">
+            Acompanhe sua prospecção semana a semana e veja onde ela rende mais. Disponível no {up.name} e no Pro.
+          </p>
+          <ul className="mt-5 space-y-2.5 text-[14.5px] text-ink">
+            {[
+              "Buscas, leads salvos e mensagens com IA das últimas 8 semanas",
+              "Funil dos leads: a contatar, em conversa, proposta e fechado",
+              "Taxa de fechamento e os segmentos e cidades que mais rendem",
+            ].map((t) => (
+              <li key={t} className="flex gap-2.5">
+                <IconCheck size={17} className="mt-0.5 shrink-0 text-blue-ink" />
+                {t}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link
+              href="/planos"
+              className="inline-flex h-11 items-center rounded-xl bg-blue px-5 text-[14px] font-semibold text-white transition-colors hover:bg-blue-strong"
+            >
+              Ver planos
+            </Link>
+            <Link href="/leads" className="text-[14px] font-medium text-ink-soft hover:text-ink">
+              Ir para os leads
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

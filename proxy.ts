@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * Sem as variáveis do Supabase no .env.local, nada é bloqueado (modo de desenvolvimento).
  */
 
-const PROTECTED_PAGES = ["/radar", "/leads", "/resultados", "/planos", "/conta", "/assinar", "/admin"];
+const PROTECTED_PAGES = ["/radar", "/leads", "/mensagens", "/resultados", "/planos", "/conta", "/assinar", "/admin"];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -56,5 +56,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/radar/:path*", "/leads/:path*", "/resultados/:path*", "/conta/:path*", "/planos/:path*", "/assinar/:path*", "/admin/:path*", "/entrar", "/api/empresas/:path*", "/api/abordagem"],
+  matcher: ["/radar/:path*", "/leads/:path*", "/mensagens/:path*", "/resultados/:path*", "/conta/:path*", "/planos/:path*", "/assinar/:path*", "/admin/:path*", "/entrar", "/api/empresas/:path*", "/api/abordagem", "/api/modelos/:path*"],
 };
