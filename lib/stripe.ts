@@ -26,23 +26,55 @@ export function stripe(): Stripe {
   return client;
 }
 
-/** Dados que viajam em metadata (assinatura e Pix): é deles que o webhook tira o que liberar. */
+/** Dados que viajam em metadata do Pix: é deles que o webhook tira o que liberar. */
 export type BillingMetadata = {
   user_id: string;
   plan_id: PlanId;
   cycle: BillingCycle;
   price_cents: string;
-  kind: "cartao" | "pix";
+  kind: "pix";
   /** cupom usado neste pagamento (ex.: FLUXENOFF); ausente sem cupom */
   coupon?: string;
+  /** Troca de plano (lib/pix-change.ts): price_cents é o preço cheio do plano; cobrado, o valor deste Pix. */
+  troca?: "1";
+  cobrado?: string;
+  credito?: string;
+  /** plano e fim do período sobre os quais o crédito foi calculado */
+  base_plano?: string;
+  base_fim?: string;
 };
 
 export function readMetadata(m: Stripe.Metadata | null | undefined): BillingMetadata | null {
   if (!m?.user_id || !m.plan_id || !m.cycle || !m.price_cents || !m.kind) return null;
   if (m.plan_id !== "essencial" && m.plan_id !== "pro") return null;
   if (m.cycle !== "mensal" && m.cycle !== "anual") return null;
-  if (m.kind !== "cartao" && m.kind !== "pix") return null;
+  if (m.kind !== "pix") return null;
   return m as unknown as BillingMetadata;
+}
+
+/**
+ * Metadata da assinatura no cartão: só de quem ela é e o cupom usado. Plano, ciclo e valor NÃO ficam
+ * aqui: depois de uma troca de plano estariam velhos. Eles vêm do preço (planFromPrice).
+ */
+export type SubscriptionMetadata = { user_id: string; kind: "cartao"; coupon?: string };
+
+export function readSubscriptionMetadata(m: Stripe.Metadata | null | undefined): SubscriptionMetadata | null {
+  if (!m?.user_id || m.kind !== "cartao") return null;
+  return { user_id: m.user_id, kind: "cartao", ...(m.coupon ? { coupon: m.coupon } : {}) };
+}
+
+/**
+ * Plano, ciclo e valor de um preço da Stripe: pelo metadata (preços novos) ou pela lookup_key
+ * "fluxen_<plano>_<ciclo>_<centavos>" (preços criados antes). null: não é um preço do Radar.
+ */
+export function planFromPrice(price: Stripe.Price): { planId: PlanId; cycle: BillingCycle; cents: number } | null {
+  const key = /^fluxen_(essencial|pro)_(mensal|anual)_\d+$/.exec(price.lookup_key ?? "");
+  const planId = price.metadata.plan_id ?? key?.[1];
+  const cycle = price.metadata.cycle ?? key?.[2];
+  if (planId !== "essencial" && planId !== "pro") return null;
+  if (cycle !== "mensal" && cycle !== "anual") return null;
+  if (price.unit_amount === null) return null;
+  return { planId, cycle, cents: price.unit_amount };
 }
 
 /**
@@ -58,6 +90,7 @@ export async function recurringPrice(planId: PlanId, planName: string, cycle: Bi
     unit_amount: cents,
     recurring: { interval: cycle === "anual" ? "year" : "month" },
     lookup_key: lookup,
+    metadata: { app: "fluxen-radar", plan_id: planId, cycle },
     product_data: { name: `Fluxen Radar ${planName} (${cycle})` },
   });
   return price.id;

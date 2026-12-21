@@ -5,28 +5,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Elements } from "@stripe/react-stripe-js";
 import { useUser } from "@/components/auth/use-user";
-import { refreshUsage } from "@/components/radar/usage-store";
 import { IconArrowLeft, IconCheck } from "@/components/radar/icons";
 import { applyCoupon, CouponField, couponPrice, useCoupon } from "@/components/plans/coupon";
 import { checkoutTarget } from "@/lib/checkout";
 import { formatPrice, planFeatures, planInfo, type BillingCycle, type PlanInfo } from "@/lib/plans";
 import { CardForm } from "./card-form";
-import { confirmPaid, type Method, type Paid } from "./shared";
+import { pollPaid, type Method, type Paid } from "./shared";
 import { PixForm } from "./pix-form";
 import { appearance, stripeEnabled, stripePromise } from "./stripe-client";
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Confere algumas vezes (o banco pode levar uns segundos) e atualiza o medidor de uso. */
-async function pollPaid(paid: Paid) {
-  let status: "pago" | "pendente" | "falhou" = "pendente";
-  for (let i = 0; i < 6 && status === "pendente"; i++) {
-    if (i > 0) await wait(2000);
-    status = await confirmPaid(paid);
-  }
-  refreshUsage();
-  return status === "pago";
-}
 
 export function CheckoutPage() {
   const params = useSearchParams();

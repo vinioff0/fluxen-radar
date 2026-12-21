@@ -76,6 +76,18 @@ export async function usedCouponOf(userId: string): Promise<string | null> {
   return (data?.coupon_code as string | undefined) ?? null;
 }
 
+/**
+ * Cupom já usado pela conta, com os preços fixos dele (para a troca de plano). Não reserva vaga e
+ * vale mesmo que o cupom já não aceite gente nova: quem usou mantém o desconto.
+ */
+export async function usedCouponPrices(userId: string): Promise<{ code: string; prices: CouponPrices } | null> {
+  const code = await usedCouponOf(userId);
+  if (!code) return null;
+  const { data, error } = await supabaseAdmin().from("coupons").select("prices").eq("code", code).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { code, prices: data.prices as CouponPrices } : null;
+}
+
 /** Pagamento aprovado com cupom: a vaga vira definitiva. Falha aqui não pode travar a liberação do plano. */
 export async function markCouponUsed(code: string, userId: string, ref: string) {
   const { error } = await supabaseAdmin().rpc("mark_coupon_used", { p_code: code, p_user: userId, p_ref: ref });

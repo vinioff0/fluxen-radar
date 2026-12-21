@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         break;
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
-        result = await syncSubscription(event.data.object);
+        result = await syncSubscription(event.data.object.id);
         break;
       case "payment_intent.succeeded":
         result = await applyPaidPix(event.data.object);

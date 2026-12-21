@@ -100,8 +100,23 @@ export default function TermosPage() {
           soma o novo período ao que falta.
         </li>
         <li>
+          Troca de plano no cartão: para um plano maior, ou do mensal para o anual, a mudança vale na hora e você paga só a
+          diferença proporcional ao tempo que falta. Para um plano menor, ou do anual para o mensal, a mudança vale no fim do
+          período já pago, e você pode desfazê-la até lá.
+        </li>
+        <li>
+          Troca de plano no Pix: para um plano maior, ou do mensal para o anual, o valor dos dias inteiros que faltam do plano
+          atual vira desconto no novo Pix, e o novo período começa no dia do pagamento. Para um plano menor, você continua no
+          plano atual até o fim do período pago e depois assina o plano menor. O desconto não é devolvido em dinheiro.
+        </li>
+        <li>Antes de qualquer troca, o Radar mostra o valor e a data em que ela vale.</li>
+        <li>
           Você pode cancelar a renovação do cartão a qualquer momento, sem multa, na página Planos. O acesso continua até o fim
-          do período já pago.
+          do período já pago, e você pode manter a assinatura até essa data, sem nova cobrança.
+        </li>
+        <li>
+          Você pode trocar o cartão da assinatura a qualquer momento, em Conta e pagamentos. A troca é feita numa página segura
+          da Stripe; o Radar não vê nem guarda os dados do cartão.
         </li>
         <li>Não há reembolso proporcional de períodos já iniciados, salvo o previsto em lei.</li>
         <li>
@@ -110,7 +125,8 @@ export default function TermosPage() {
         </li>
         <li>
           Se a cobrança do cartão não passar, a Stripe tenta de novo nos dias seguintes e o plano continua por pelo menos 3 dias
-          depois do vencimento. Se a cobrança não for feita, a conta volta ao plano grátis, sem perder os leads salvos.
+          depois do vencimento. Ao atualizar o cartão, a cobrança pendente é feita na hora. Se a cobrança não for feita, a conta
+          volta ao plano grátis, sem perder os leads salvos.
         </li>
       </ul>
 

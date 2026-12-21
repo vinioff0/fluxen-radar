@@ -33,8 +33,16 @@ export async function POST() {
     return Response.json({ erro: "Sua assinatura foi feita pelo atendimento. Para cancelar, fale com a gente." }, { status: 400 });
   }
 
+  // Data real do fim do período pago (a do banco tem dias de folga).
+  let accessUntil: string = sub.current_period_end;
   try {
-    await stripe().subscriptions.update(sub.stripe_subscription_id, { cancel_at_period_end: true });
+    const current = await stripe().subscriptions.retrieve(sub.stripe_subscription_id);
+    // Com uma troca agendada, a Stripe recusa o cancelamento: a agenda sai antes (a troca deixa de valer).
+    const schedule = typeof current.schedule === "string" ? current.schedule : current.schedule?.id;
+    if (schedule) await stripe().subscriptionSchedules.release(schedule);
+    const updated = await stripe().subscriptions.update(sub.stripe_subscription_id, { cancel_at_period_end: true });
+    const end = updated.items.data[0]?.current_period_end;
+    if (end) accessUntil = new Date(end * 1000).toISOString();
   } catch (err) {
     console.error("[api/assinatura/cancelar] Stripe:", err instanceof Error ? err.message : err);
     return Response.json({ erro: "Não foi possível falar com o sistema de pagamento. Tente de novo." }, { status: 502 });
@@ -42,5 +50,5 @@ export async function POST() {
 
   const { error: updateError } = await db.from("subscriptions").update({ status: "cancelada" }).eq("user_id", auth.user.id);
   if (updateError) console.error("[api/assinatura/cancelar] gravar:", updateError.message);
-  return Response.json({ ok: true, acessoAte: sub.current_period_end });
+  return Response.json({ ok: true, acessoAte: accessUntil });
 }

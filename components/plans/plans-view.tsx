@@ -6,9 +6,11 @@ import { useEffect, useState } from "react";
 import { useUser } from "@/components/auth/use-user";
 import { useSavedLeads } from "@/components/radar/leads-store";
 import { refreshUsage, useUsage } from "@/components/radar/usage-store";
-import { aiAllowance, type Usage } from "@/lib/plans";
+import { callChange } from "@/components/checkout/shared";
+import { aiAllowance, planInfo, shownEnd, type BillingCycle, type PlanId, type Usage } from "@/lib/plans";
 import { SALES_WHATSAPP } from "@/lib/checkout";
-import { PlanCards } from "./plan-cards";
+import { PlanCards, type CardSwitch } from "./plan-cards";
+import { KeepSubscription, OverdueNotice } from "./card-actions";
 import { PlansHero } from "./plans-hero";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
@@ -41,20 +43,29 @@ export function PlansView() {
   const ai = u ? aiAllowance(u) : null;
   const router = useRouter();
   const [method, setMethod] = useState<string | null>(null);
-  const paidActive = Boolean(u && u.planId !== "gratis" && u.status !== "cancelada");
+  const [overdue, setOverdue] = useState(false);
+  // Cancelou o cartão e ainda está no período pago: pode voltar atrás, não precisa comprar de novo.
+  const canceledCard = Boolean(u && u.planId !== "gratis" && u.status === "cancelada" && method === "cartao");
+  const paidActive = Boolean(u && u.planId !== "gratis" && (u.status !== "cancelada" || canceledCard));
+  const courtesy = paidActive && method === "manual";
   const pix = method === "pix";
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
+  const byCard = paidActive && method === "cartao";
+  const byPix = paidActive && pix;
+  const [change, setChange] = useState<ChangeState | null>(null);
 
   // Como o plano atual foi pago (cartão renova sozinho; Pix não).
   const periodEnd = u?.periodEnd ?? null;
+  const end = u ? shownEnd(u) : null;
   const planKey = u ? `${u.planId}-${u.status}-${periodEnd}` : "";
   useEffect(() => {
     if (!planKey) return;
     let alive = true;
     fetch("/api/assinatura")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { metodo?: string | null } | null) => {
+      .then((d: { metodo?: string | null; pendente?: boolean } | null) => {
         if (!alive) return;
+        setOverdue(Boolean(d?.pendente));
         setMethod(d?.metodo ?? null);
         // Dias até o fim do plano (calculado aqui, no navegador, e não durante a renderização).
         setDaysLeft(periodEnd ? Math.ceil((new Date(periodEnd).getTime() - Date.now()) / 86_400_000) : null);
@@ -64,6 +75,18 @@ export function PlansView() {
       alive = false;
     };
   }, [planKey, periodEnd]);
+
+  // Quem paga no cartão: mudança de plano agendada e cupom já usado.
+  useEffect(() => {
+    if (!byCard && !byPix) return;
+    let alive = true;
+    callChange<ChangeState>({ acao: "situacao" })
+      .then((d) => alive && setChange(d))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [byCard, byPix, planKey]);
 
   // Ao voltar da página de pagamento, atualiza o plano (o webhook pode ter liberado).
   useEffect(() => {
@@ -81,7 +104,9 @@ export function PlansView() {
         context="app"
         currentPlanId={u?.planId}
         email={user?.email}
-        switchOnly={paidActive}
+        switchOnly={paidActive && !courtesy}
+        courtesy={courtesy}
+        cardSwitch={byCard || byPix ? { cycle: u?.billingCycle ?? "mensal", coupon: change?.cupom ?? null } : null}
         onSubscribe={(plan, cycle) => router.push(`/assinar?plano=${plan.id}&ciclo=${cycle}`)}
       />
     </>
@@ -114,10 +139,10 @@ export function PlansView() {
             <h2 id="uso-titulo" className="text-[20px] font-semibold tracking-[-0.02em] text-ink">
               {u ? `Seu plano: ${u.planName}` : "Seu uso"}
             </h2>
-            {u?.periodEnd && (
+            {u && end && (
               <p className="text-[13.5px] text-muted">
-                {u.status === "cancelada" || pix ? "Acesso até " : u.status === "atrasada" ? "Pagamento pendente desde " : "Renova em "}
-                {dateFormat.format(new Date(u.periodEnd))}
+                {u.status === "cancelada" || pix || courtesy ? "Acesso até " : u.status === "atrasada" ? "Pagamento pendente desde " : "Renova em "}
+                {dateFormat.format(new Date(end))}
               </p>
             )}
           </div>
@@ -130,10 +155,10 @@ export function PlansView() {
             </p>
           ) : u && ai ? (
             <>
-            {u.status === "atrasada" && (
-              <p role="alert" className="mt-4 rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-[14px] leading-relaxed text-warn">
-                A cobrança do seu cartão não passou. A Stripe tenta de novo nos próximos dias; confira o limite do cartão ou fale com a gente.
-              </p>
+            {(u.status === "atrasada" || overdue) && <OverdueNotice />}
+            {canceledCard && <KeepSubscription key={planKey} usage={u} />}
+            {byCard && change?.agendada && (
+              <ScheduledNote change={change.agendada} onUndone={() => setChange({ ...change, agendada: null })} />
             )}
             {pix && u.planId !== "gratis" && daysLeft !== null && daysLeft >= 0 && (
               <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[14px] leading-relaxed ${daysLeft <= 5 ? "border-warn/40 bg-warn/10 text-warn" : "border-line bg-surface text-ink-soft"}`}>
@@ -177,7 +202,15 @@ export function PlansView() {
               Planos
             </h2>
             <p className="mt-1.5 max-w-[60ch] text-[14px] leading-relaxed text-ink-soft">
-              Para trocar de plano, fale com a gente pelo WhatsApp: ajustamos a cobrança para você não pagar duas vezes.
+              {canceledCard
+                ? "Para trocar de plano, toque antes em Manter minha assinatura."
+                : courtesy
+                ? "Seu plano foi liberado pelo atendimento. Se você assinar, a assinatura começa hoje e substitui essa liberação."
+                : byCard
+                ? "Troque quando quiser. Antes de confirmar, você vê quanto paga e quando a mudança vale."
+                : byPix
+                ? "Troque quando quiser. Num plano maior, o que sobrou do atual vira desconto no Pix. Num menor, a troca fica para quando o período pago terminar."
+                : "Troque quando quiser. Antes de confirmar, você vê quanto paga e quando a mudança vale."}
             </p>
             <div className="mt-6">{cards}</div>
           </section>
@@ -187,11 +220,53 @@ export function PlansView() {
   );
 }
 
+type ChangeState = { agendada: { plano: PlanId; ciclo: BillingCycle; em: string } | null; cupom: CardSwitch["coupon"] };
+
+/** Mudança de plano marcada para o fim do período, com a opção de desfazer. */
+function ScheduledNote({ change, onUndone }: { change: NonNullable<ChangeState["agendada"]>; onUndone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function undo() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await callChange({ acao: "desfazer" });
+      onUndone();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-[14px] leading-relaxed text-ink-soft">
+      <p role="status">
+        Seu plano muda para {planInfo(change.plano).name} {change.ciclo} em {dateFormat.format(new Date(change.em))}.
+      </p>
+      <button
+        type="button"
+        onClick={undo}
+        disabled={busy}
+        className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 text-[13.5px] font-semibold text-ink hover:bg-paper disabled:opacity-60"
+      >
+        {busy ? "Desfazendo…" : "Desfazer mudança"}
+      </button>
+      {failed && (
+        <p role="alert" className="w-full text-danger">
+          Não foi possível desfazer agora. Tente de novo.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Cancelar a assinatura em duas etapas (sem janela do navegador). O acesso segue até o fim do período pago. */
 export function CancelSubscription({ usage }: { usage: Usage }) {
   const [step, setStep] = useState<"idle" | "confirm" | "busy">("idle");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const until = usage.periodEnd ? dateFormat.format(new Date(usage.periodEnd)) : null;
+  const end = shownEnd(usage);
+  const until = end ? dateFormat.format(new Date(end)) : null;
 
   async function cancel() {
     setStep("busy");

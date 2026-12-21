@@ -24,8 +24,16 @@ const QUESTIONS = [
     a: "Escolher uma cidade e um segmento conta uma busca e traz até 20 empresas. “Carregar mais” conta outra.",
   },
   {
+    q: "Como eu pago?",
+    a: "No cartão de crédito, que renova sozinho a cada mês ou ano, ou no Pix, que libera 30 dias ou 1 ano por vez e não renova sozinho. O plano é liberado assim que o pagamento é aprovado.",
+  },
+  {
+    q: "Posso trocar de plano depois?",
+    a: "Sim, pela página Planos. Antes de confirmar, você vê quanto paga e quando a mudança vale. Num plano maior, você paga só a diferença: o que sobrou do plano atual vira desconto. Num plano menor, a mudança vale no fim do período já pago.",
+  },
+  {
     q: "Posso cancelar quando quiser?",
-    a: "Sim, sem multa. Você mantém o acesso até o fim do período pago.",
+    a: "Sim, sem multa. Você mantém o acesso até o fim do período pago e pode desfazer o cancelamento até lá.",
   },
   {
     q: "Meus leads ficam seguros?",

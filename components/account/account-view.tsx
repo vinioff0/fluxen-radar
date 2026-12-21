@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useState, type ReactNode } from "react";
 import { useUser } from "@/components/auth/use-user";
+import { CardReturnNotice, KeepSubscription, OverdueNotice, UpdateCardButton } from "@/components/plans/card-actions";
 import { CancelSubscription } from "@/components/plans/plans-view";
 import { useSavedLeads } from "@/components/radar/leads-store";
 import { saveProfile, useProfile } from "@/components/radar/profile-store";
 import { useUsage } from "@/components/radar/usage-store";
-import { formatPrice } from "@/lib/plans";
+import { formatPrice, shownEnd } from "@/lib/plans";
 import { supabase, supabaseConfigured } from "@/lib/supabase/client";
 
 /** Página Conta e pagamentos: preferências, acesso, plano, histórico de pagamentos e seus dados (LGPD). */
@@ -37,7 +38,10 @@ export function AccountView() {
       <header className="flex h-16 items-center border-b border-line bg-surface px-4 sm:px-6">
         <h1 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Conta e pagamentos</h1>
       </header>
-      <div className="mx-auto grid max-w-6xl gap-4 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <Suspense fallback={null}>
+          <CardReturnNotice />
+        </Suspense>
         <div className="space-y-4">
           <Preferences />
           <Payments />
@@ -111,6 +115,7 @@ function PlanCard() {
   const ids = useId();
   const u = usage.status === "ready" ? usage.usage : null;
   const [method, setMethod] = useState<string | null>(null);
+  const [overdue, setOverdue] = useState(false);
   const planKey = u ? `${u.planId}-${u.status}-${u.periodEnd}` : "";
 
   useEffect(() => {
@@ -118,7 +123,11 @@ function PlanCard() {
     let alive = true;
     fetch("/api/assinatura")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { metodo?: string | null } | null) => alive && setMethod(d?.metodo ?? null))
+      .then((d: { metodo?: string | null; pendente?: boolean } | null) => {
+        if (!alive) return;
+        setMethod(d?.metodo ?? null);
+        setOverdue(Boolean(d?.pendente));
+      })
       .catch(() => {});
     return () => {
       alive = false;
@@ -126,6 +135,8 @@ function PlanCard() {
   }, [planKey]);
 
   const paid = Boolean(u && u.planId !== "gratis");
+  const late = overdue || u?.status === "atrasada";
+  const end = u ? shownEnd(u) : null;
   const methodLabel = method === "cartao" ? "Cartão de crédito" : method === "pix" ? "Pix" : method === "manual" ? "Liberado pelo atendimento" : null;
 
   return (
@@ -142,18 +153,15 @@ function PlanCard() {
               </Row>
             )}
             {paid && methodLabel && <Row label="Pagamento">{methodLabel}</Row>}
-            {paid && u.periodEnd && (
-              <Row label={u.status === "cancelada" || method === "pix" ? "Acesso até" : u.status === "atrasada" ? "Pendente desde" : "Renova em"}>
-                {dateFormat.format(new Date(u.periodEnd))}
+            {paid && end && (
+              <Row label={u.status === "cancelada" || method === "pix" || method === "manual" ? "Acesso até" : u.status === "atrasada" ? "Pendente desde" : "Renova em"}>
+                {dateFormat.format(new Date(end))}
               </Row>
             )}
           </dl>
           {!paid && <p className="mt-2 text-[14px] text-ink-soft">Plano grátis: 5 buscas por mês e 3 mensagens com IA para testar.</p>}
-          {u.status === "atrasada" && (
-            <p role="alert" className="mt-4 rounded-xl border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-warn">
-              A cobrança do cartão não passou. A Stripe tenta de novo nos próximos dias.
-            </p>
-          )}
+          {late && <OverdueNotice />}
+          {paid && u.status === "cancelada" && method === "cartao" && <KeepSubscription key={planKey} usage={u} />}
           <div className="mt-5 flex flex-wrap gap-2">
             <Link
               href="/planos"
@@ -161,6 +169,7 @@ function PlanCard() {
             >
               {paid ? "Ver planos" : "Assinar um plano"}
             </Link>
+            {paid && u.status === "ativa" && method === "cartao" && <UpdateCardButton />}
             {paid && method === "pix" && (
               <Link
                 href={`/assinar?plano=${u.planId}&ciclo=${u.billingCycle ?? "mensal"}&metodo=pix`}

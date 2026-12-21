@@ -107,7 +107,10 @@ export type Usage = {
   status: "ativa" | "cancelada" | "atrasada" | null;
   billingCycle: BillingCycle | null;
   priceCents: number | null;
+  /** até quando o acesso vale (no cartão, tem dias de folga); para mostrar na tela, use shownEnd() */
   periodEnd: string | null;
+  /** data real da renovação no cartão; null no Pix, no plano do atendimento ou sem o 09-troca-de-plano.sql */
+  renewsAt: string | null;
   searchesPerMonth: number;
   aiPerMonth: number | null;
   aiLifetime: number | null;
@@ -133,6 +136,7 @@ type UsageRow = {
   ai_used_month: number;
   ai_used_total: number;
   leads_total: number;
+  renews_at?: string | null;
 };
 
 export class UsageUnavailableError extends Error {}
@@ -150,6 +154,7 @@ export async function readUsage(client: SupabaseClient): Promise<Usage> {
     billingCycle: row.billing_cycle,
     priceCents: row.price_cents,
     periodEnd: row.current_period_end,
+    renewsAt: row.renews_at ?? null,
     searchesPerMonth: row.searches_per_month,
     aiPerMonth: row.ai_per_month,
     aiLifetime: row.ai_lifetime,
@@ -159,6 +164,11 @@ export async function readUsage(client: SupabaseClient): Promise<Usage> {
     aiUsedTotal: row.ai_used_total,
     leads: row.leads_total,
   };
+}
+
+/** Data para mostrar em "Renova em" / "Acesso até": a real, sem os dias de folga do cartão. */
+export function shownEnd(u: Usage): string | null {
+  return u.renewsAt ?? u.periodEnd;
 }
 
 /** Mensagens com IA: quanto já usou e qual o teto, no período que vale para o plano. */

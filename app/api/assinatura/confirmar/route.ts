@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { applyPaidInvoice, applyPaidPix } from "@/lib/billing";
-import { readMetadata, stripe, stripeConfigured } from "@/lib/stripe";
+import { readMetadata, readSubscriptionMetadata, stripe, stripeConfigured } from "@/lib/stripe";
 import { supabaseAdminConfigured } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -34,11 +34,12 @@ export async function POST(request: Request) {
 
     if (body?.tipo === "cartao" && id.startsWith("sub_")) {
       const subscription = await stripe().subscriptions.retrieve(id, { expand: ["latest_invoice"] });
-      if (readMetadata(subscription.metadata)?.user_id !== auth.user.id) {
+      if (readSubscriptionMetadata(subscription.metadata)?.user_id !== auth.user.id) {
         return Response.json({ erro: "Assinatura não encontrada." }, { status: 404 });
       }
       const invoice = subscription.latest_invoice as Stripe.Invoice | null;
-      if (invoice?.status === "paid") {
+      // Com uma troca ainda esperando o pagamento (pending_update), o plano novo não vale.
+      if (invoice?.status === "paid" && !subscription.pending_update) {
         await applyPaidInvoice(invoice);
         return Response.json({ status: "pago" });
       }

@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { checkoutTarget } from "@/lib/checkout";
-import { CouponField, couponPrice, useCoupon, type CouponState } from "./coupon";
+import { CouponField, couponPrice, useCoupon, type CouponPrices, type CouponState } from "./coupon";
 import { formatPrice, PLANS, planFeatures, RESULTS_PER_SEARCH, type BillingCycle, type PlanId, type PlanInfo } from "@/lib/plans";
+
+/** Assinatura atual no cartão: ciclo e cupom que a conta já usou (cupom novo não vale na troca). */
+export type CardSwitch = { cycle: BillingCycle; coupon: { code: string; prices: CouponPrices } | null };
 
 /**
  * Cartões de planos: os mesmos na página de apresentação (claro) e em /planos (tema escuro do app,
@@ -12,7 +15,7 @@ import { formatPrice, PLANS, planFeatures, RESULTS_PER_SEARCH, type BillingCycle
  *
  * context="site": visitante sem conta → “Começar grátis” e “Assinar” levam a criar a conta.
  * context="app": pessoa logada → “Assinar” chama onSubscribe (página de pagamento /assinar, Stripe).
- *   Quem já tem um plano pago ativo (switchOnly) troca de plano pelo WhatsApp de vendas.
+ *   Quem já paga no cartão ou no Pix (cardSwitch) troca em /trocar; plano liberado à mão (switchOnly), pelo WhatsApp.
  */
 export function PlanCards({
   context,
@@ -21,6 +24,8 @@ export function PlanCards({
   signupHref = "/entrar?modo=criar",
   onSubscribe,
   switchOnly = false,
+  cardSwitch = null,
+  courtesy = false,
 }: {
   context: "site" | "app";
   currentPlanId?: PlanId;
@@ -28,9 +33,14 @@ export function PlanCards({
   signupHref?: string;
   onSubscribe?: (plan: PlanInfo, cycle: BillingCycle) => void;
   switchOnly?: boolean;
+  cardSwitch?: CardSwitch | null;
+  /** plano liberado pelo atendimento: pode assinar qualquer um, inclusive o atual */
+  courtesy?: boolean;
 }) {
   const [cycle, setCycle] = useState<BillingCycle>("mensal");
-  const coupon = useCoupon();
+  const typedCoupon = useCoupon();
+  const ownCoupon: CouponState = cardSwitch?.coupon ? { status: "valid", ...cardSwitch.coupon, remaining: 0, total: 0 } : { status: "idle" };
+  const coupon = cardSwitch ? ownCoupon : typedCoupon;
 
   return (
     <div>
@@ -62,7 +72,7 @@ export function PlanCards({
         </p>
       </div>
 
-      <CouponField className="mt-5" />
+      {!cardSwitch && <CouponField className="mt-5" />}
 
       <ul className="mt-6 grid gap-4 lg:grid-cols-3 lg:items-stretch">
         {PLANS.map((plan) => (
@@ -77,6 +87,8 @@ export function PlanCards({
             signupHref={signupHref}
             onSubscribe={onSubscribe}
             switchOnly={switchOnly}
+            cardSwitch={cardSwitch}
+            courtesy={courtesy}
           />
         ))}
       </ul>
@@ -96,6 +108,8 @@ function PlanCard({
   signupHref,
   onSubscribe,
   switchOnly,
+  cardSwitch,
+  courtesy,
 }: {
   plan: PlanInfo;
   cycle: BillingCycle;
@@ -106,6 +120,8 @@ function PlanCard({
   signupHref: string;
   onSubscribe?: (plan: PlanInfo, cycle: BillingCycle) => void;
   switchOnly: boolean;
+  cardSwitch: CardSwitch | null;
+  courtesy: boolean;
 }) {
   const featured = plan.id === "pro";
   const free = plan.priceMonthCents === 0;
@@ -122,10 +138,16 @@ function PlanCard({
     action = context === "site" ? { label: "Começar grátis", href: signupHref, external: false } : null;
   } else if (context === "site") {
     action = { label: `Assinar o ${plan.name}`, href: `${signupHref}&depois=${encodeURIComponent(`/assinar?plano=${plan.id}&ciclo=${cycle}${couponQuery}`)}`, external: false };
+  } else if (cardSwitch) {
+    action = {
+      label: `Mudar para o ${current ? cycle : plan.name}`,
+      href: `/trocar?plano=${plan.id}&ciclo=${cycle}`,
+      external: false,
+    };
   } else if (switchOnly || !onSubscribe) {
     action = {
       label: switchOnly ? `Trocar para o ${plan.name}` : `Assinar o ${plan.name}`,
-      href: checkoutTarget(plan, cycle, email).href,
+      href: checkoutTarget(plan, cycle, email, switchOnly ? "trocar" : "assinar").href,
       external: true,
     };
   } else {
@@ -146,7 +168,7 @@ function PlanCard({
           {plan.name}
         </h3>
         {current && (
-          <span className="rounded-full bg-blue px-2.5 py-1 text-[12px] font-semibold text-white">Seu plano</span>
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-blue px-2.5 py-1 text-[12px] font-semibold text-white">Seu plano</span>
         )}
       </div>
       <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{plan.pitch}</p>
@@ -180,7 +202,7 @@ function PlanCard({
       </ul>
 
       <div className="mt-auto pt-7">
-        {current ? (
+        {current && !courtesy && (!cardSwitch || cardSwitch.cycle === cycle) ? (
           <p className="flex h-11 items-center justify-center rounded-xl border border-line text-[14px] font-medium text-ink-soft">Plano atual</p>
         ) : action ? (
           "onClick" in action ? (

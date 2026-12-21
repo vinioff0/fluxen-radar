@@ -19,6 +19,7 @@ export function PixForm({
   cents,
   email,
   coupon,
+  start,
   onPaid,
 }: {
   plan: PlanInfo;
@@ -26,6 +27,8 @@ export function PixForm({
   cents: number;
   email?: string | null;
   coupon?: string | null;
+  /** Cria o pagamento de outro jeito (troca de plano); sem isto, é a assinatura normal. */
+  start?: () => Promise<{ id: string; clientSecret: string }>;
   onPaid: (paid: Paid) => void;
 }) {
   const ids = useId();
@@ -48,7 +51,7 @@ export function PixForm({
     try {
       const stripe = await stripePromise;
       if (!stripe) throw { message: "Pagamento indisponível agora." } satisfies StartError;
-      const { id, clientSecret } = await startPayment(plan, cycle, "pix", coupon);
+      const { id, clientSecret } = start ? await start() : await startPayment(plan, cycle, "pix", coupon);
       const billing = { name: name.trim(), email: email ?? undefined, tax_id: digits };
       const result = await stripe.confirmPixPayment(
         clientSecret,

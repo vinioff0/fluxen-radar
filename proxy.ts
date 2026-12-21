@@ -4,12 +4,12 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Sessão e proteção das rotas (no Next.js 16, "proxy" é o antigo "middleware").
  * - Renova a sessão do Supabase a cada requisição, gravando os cookies atualizados.
- * - Sem login: /radar, /leads, /planos e /assinar levam para /entrar; /api/empresas responde 401 (cada busca custa no Google).
+ * - Sem login: /radar, /leads, /planos, /assinar e /trocar levam para /entrar; /api/empresas responde 401 (cada busca custa no Google).
  * - Com login: /entrar leva direto para o Radar.
  * Sem as variáveis do Supabase no .env.local, nada é bloqueado (modo de desenvolvimento).
  */
 
-const PROTECTED_PAGES = ["/radar", "/leads", "/mensagens", "/resultados", "/planos", "/conta", "/assinar", "/admin"];
+const PROTECTED_PAGES = ["/radar", "/leads", "/mensagens", "/resultados", "/planos", "/conta", "/assinar", "/trocar", "/admin"];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -56,5 +56,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/radar/:path*", "/leads/:path*", "/mensagens/:path*", "/resultados/:path*", "/conta/:path*", "/planos/:path*", "/assinar/:path*", "/admin/:path*", "/entrar", "/api/empresas/:path*", "/api/abordagem", "/api/modelos/:path*"],
+  matcher: ["/radar/:path*", "/leads/:path*", "/mensagens/:path*", "/resultados/:path*", "/conta/:path*", "/planos/:path*", "/assinar/:path*", "/trocar/:path*", "/admin/:path*", "/entrar", "/api/empresas/:path*", "/api/abordagem", "/api/modelos/:path*"],
 };

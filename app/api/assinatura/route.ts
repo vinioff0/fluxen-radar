@@ -1,7 +1,8 @@
 import Stripe from "stripe";
 import { couponCents, normalizeCoupon, reserveCoupon, usedCouponOf } from "@/lib/coupons";
+import { customerFor } from "@/lib/billing";
 import { readUsage, type BillingCycle, type PlanId } from "@/lib/plans";
-import { recurringPrice, stripe, stripeConfigured, type BillingMetadata } from "@/lib/stripe";
+import { recurringPrice, stripe, stripeConfigured, type BillingMetadata, type SubscriptionMetadata } from "@/lib/stripe";
 import { supabaseAdmin, supabaseAdminConfigured } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -39,21 +40,12 @@ export async function GET() {
     .maybeSingle();
   return Response.json({
     pagamento: true,
-    metodo: data?.payment_method ?? null,
+    // Planos liberados à mão antes desta coluna existir não têm o método gravado.
+    metodo: data ? (data.payment_method ?? "manual") : null,
+    // Cobrança recusada ainda em aberto, mesmo que o acesso já tenha terminado.
+    pendente: data?.status === "atrasada" && Boolean(data.stripe_subscription_id),
     renovaSozinho: data?.payment_method === "cartao" && data.status !== "cancelada",
   });
-}
-
-async function customerFor(userId: string, email: string | undefined) {
-  const db = supabaseAdmin();
-  const { data } = await db.from("billing_customers").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
-  if (data?.stripe_customer_id) return data.stripe_customer_id as string;
-  const customer = await stripe().customers.create({ email, metadata: { user_id: userId } });
-  const { error } = await db
-    .from("billing_customers")
-    .upsert({ user_id: userId, stripe_customer_id: customer.id }, { onConflict: "user_id" });
-  if (error) throw new Error(`gravar cliente: ${error.message}`);
-  return customer.id;
 }
 
 export async function POST(request: Request) {
@@ -71,17 +63,37 @@ export async function POST(request: Request) {
 
   const db = supabaseAdmin();
 
-  // Quem já tem plano pago: só renova o mesmo plano pelo Pix. Trocar de plano é pelo atendimento.
+  // Quem já tem plano pago: só renova o mesmo plano pelo Pix. A troca de plano é em /trocar.
   try {
     const usage = await readUsage(supabase);
     if (usage.planId !== "gratis" && usage.status !== "cancelada") {
-      const { data: row } = await db.from("subscriptions").select("payment_method").eq("user_id", user.id).maybeSingle();
+      const { data: row } = await db.from("subscriptions").select("payment_method, stripe_subscription_id").eq("user_id", user.id).maybeSingle();
+      // Plano de cortesia pode assinar normalmente: o pagamento substitui a cortesia.
+      const courtesy = row && !row.stripe_subscription_id && row.payment_method !== "pix" && row.payment_method !== "cartao";
       const pixRenewal = row?.payment_method === "pix" && method === "pix" && usage.planId === planId;
-      if (!pixRenewal) {
-        const message =
-          row?.payment_method === "cartao" && usage.status === "atrasada"
-            ? "A cobrança do seu cartão não passou. A Stripe tenta de novo nos próximos dias; se preferir, fale com a gente."
-            : `Você já assina o ${usage.planName}. Para trocar de plano, fale com a gente pelo WhatsApp.`;
+      if (!pixRenewal && !courtesy) {
+        if (row?.payment_method === "cartao" && usage.status === "ativa") {
+          return Response.json(
+            { erro: `Você já assina o ${usage.planName}.`, trocarEm: usage.planId === planId ? "/planos" : `/trocar?plano=${planId}&ciclo=${cycle}` },
+            { status: 409 },
+          );
+        }
+        if (row?.payment_method === "cartao") {
+          return Response.json(
+            { erro: "A cobrança do seu cartão não passou. Atualize o cartão para regularizar seu plano.", trocarEm: "/conta" },
+            { status: 409 },
+          );
+        }
+        if (row?.payment_method === "pix") {
+          return Response.json(
+            {
+              erro: `Você já tem o ${usage.planName}. Na troca, o que sobrou do plano atual vira desconto.`,
+              trocarEm: `/trocar?plano=${planId}&ciclo=${cycle}`,
+            },
+            { status: 409 },
+          );
+        }
+        const message = `Você já tem o ${usage.planName}. Para mudar de plano, fale com a gente pelo WhatsApp.`;
         return Response.json({ erro: message, trocar: true }, { status: 409 });
       }
     }
@@ -123,20 +135,34 @@ export async function POST(request: Request) {
     if (typed) return Response.json({ erro: "Não foi possível conferir o cupom agora. Tente de novo." }, { status: 503 });
   }
 
-  const metadata: BillingMetadata = {
-    user_id: user.id,
-    plan_id: planId as PlanId,
-    cycle,
-    price_cents: String(cents),
-    kind: method,
-    ...(couponCode ? { coupon: couponCode } : {}),
-  };
+  // Uma assinatura antiga com cobrança recusada ainda pode ser cobrada sozinha pela Stripe.
+  // Se o acesso dela já terminou e a pessoa está assinando de novo, ela sai antes: nunca duas cobranças.
+  try {
+    const { data: old } = await db.from("subscriptions").select("stripe_subscription_id, current_period_end").eq("user_id", user.id).maybeSingle();
+    if (old?.stripe_subscription_id) {
+      const previous = await stripe().subscriptions.retrieve(old.stripe_subscription_id);
+      if (previous.status === "past_due" || previous.status === "unpaid") await stripe().subscriptions.cancel(previous.id);
+    }
+  } catch (err) {
+    console.error("[api/assinatura] assinatura anterior:", err instanceof Error ? err.message : err);
+    return Response.json({ erro: "Não foi possível iniciar o pagamento. Tente de novo em instantes." }, { status: 502 });
+  }
+
+  const coupon = couponCode ? { coupon: couponCode } : {};
   const description = `Fluxen Radar: plano ${plan.name} (${cycle})`;
 
   try {
     const customer = await customerFor(user.id, user.email);
 
     if (method === "pix") {
+      const metadata: BillingMetadata = {
+        user_id: user.id,
+        plan_id: planId as PlanId,
+        cycle,
+        price_cents: String(cents),
+        kind: "pix",
+        ...coupon,
+      };
       const intent = await stripe().paymentIntents.create({
         amount: cents,
         currency: "brl",
@@ -166,6 +192,8 @@ export async function POST(request: Request) {
       await stripe().subscriptions.cancel(sub.id).catch(() => {});
     }
 
+    // O plano e o valor ficam no preço, não aqui (ver planFromPrice em lib/stripe.ts).
+    const metadata: SubscriptionMetadata = { user_id: user.id, kind: "cartao", ...coupon };
     const subscription = await stripe().subscriptions.create({
       customer,
       items: [{ price }],

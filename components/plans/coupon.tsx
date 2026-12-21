@@ -9,11 +9,11 @@ import type { BillingCycle, PlanId } from "@/lib/plans";
  * Aqui só se MOSTRA o preço com desconto; quem decide o valor cobrado é o servidor (/api/assinatura).
  */
 
-type Prices = Partial<Record<PlanId, Partial<Record<BillingCycle, number>>>>;
+export type CouponPrices = Partial<Record<PlanId, Partial<Record<BillingCycle, number>>>>;
 export type CouponState =
   | { status: "idle" }
   | { status: "checking"; code: string }
-  | { status: "valid"; code: string; prices: Prices; remaining: number; total: number }
+  | { status: "valid"; code: string; prices: CouponPrices; remaining: number; total: number }
   | { status: "invalid"; code: string; message: string };
 
 const KEY = "fluxen-radar:cupom";
@@ -45,7 +45,7 @@ export async function applyCoupon(raw: string | null) {
     const data = (await res.json().catch(() => ({}))) as {
       valido?: boolean;
       codigo?: string;
-      precos?: Prices;
+      precos?: CouponPrices;
       restantes?: number;
       total?: number;
       erro?: string;

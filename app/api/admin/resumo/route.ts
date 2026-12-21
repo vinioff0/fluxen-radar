@@ -14,6 +14,7 @@ type SubRow = {
   billing_cycle: "mensal" | "anual";
   price_cents: number;
   current_period_end: string;
+  renews_at?: string | null;
   payment_method: "cartao" | "pix" | "manual" | null;
   stripe_subscription_id: string | null;
   created_at: string;
@@ -60,7 +61,8 @@ export async function GET() {
       allUsers(),
       db
         .from("subscriptions")
-        .select("user_id, plan_id, status, billing_cycle, price_cents, current_period_end, payment_method, stripe_subscription_id, created_at"),
+        // "*": renews_at só existe depois do 09-troca-de-plano.sql; pedir pelo nome quebraria o painel antes disso.
+        .select("*"),
       db.from("search_usage").select("user_id").gte("created_at", month).limit(100_000),
       db.from("ai_generations").select("user_id").gte("created_at", month).limit(100_000),
       db.from("leads").select("user_id").limit(200_000),
@@ -129,7 +131,7 @@ export async function GET() {
         status: s && access ? s.status : null,
         ciclo: s && access ? s.billing_cycle : null,
         precoCents: s && access ? s.price_cents : 0,
-        fim: s && access ? s.current_period_end : null,
+        fim: s && access ? ((s.payment_method === "cartao" && s.renews_at) || s.current_period_end) : null,
         metodo: s && access ? (s.payment_method ?? "manual") : null,
         buscasMes: searchesBy.get(u.id) ?? 0,
         iaMes: aiBy.get(u.id) ?? 0,
